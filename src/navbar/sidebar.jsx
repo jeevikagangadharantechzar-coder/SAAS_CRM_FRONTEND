@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "../context/NotificationContext";
-import { getGlobalSettings } from "../utils/globalSettings";
+import { getGlobalSettings, SETTINGS_UPDATED_EVENT } from "../utils/globalSettings";
 import {
   Home,
   ChevronRight,
@@ -56,6 +56,7 @@ const InstagramIcon = ({ size = 18, color = "currentColor" }) => (
 );
 
 import { NavLink, useLocation, useParams } from "react-router-dom";
+import { useTheme, useBrandLogo } from "../theme";
 
 // A plain startsWith prefix check treats "/deals-document" as part of
 // "/deals" (or "/leads" as part of some future "/leads-anything"), since one
@@ -420,6 +421,11 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
   const { t } = useTranslation();
   const API_URL = import.meta.env.VITE_API_URL;
   const [logo, setLogo] = useState(null);
+  const [logoDark, setLogoDark] = useState(null);
+  const { isDark } = useTheme();
+  const brandLogo = useBrandLogo();
+  // Default TZI CRM logo: same colours, "TZI CRM" wording turns white in dark theme
+  const defaultLogo = isDark ? "/images/TZI-Logo-dark.svg" : "/images/TZI-Logo.svg";
   const [showDeals, setShowDeals] = useState(false);
   const [showDocument, setShowDocument] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
@@ -539,16 +545,17 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
     const fetchLogo = async () => {
       try {
         const data = await getGlobalSettings();
-        if (data?.logo) {
-          const cleanPath = data.logo.replace(/\\/g, "/");
-          const fullUrl = `${API_URL.replace("/api", "")}/${cleanPath}`;
-          setLogo(fullUrl);
-        }
+        const toUrl = (pth) =>
+          pth ? `${API_URL.replace("/api", "")}/${pth.replace(/\\/g, "/")}` : null;
+        setLogo(toUrl(data?.logo));
+        setLogoDark(toUrl(data?.logoDark));
       } catch (err) {
         console.error("Failed to load company logo:", err);
       }
     };
     fetchLogo();
+    window.addEventListener(SETTINGS_UPDATED_EVENT, fetchLogo);
+    return () => window.removeEventListener(SETTINGS_UPDATED_EVENT, fetchLogo);
   }, []);
 
   useEffect(() => {
@@ -575,7 +582,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
 
   return (
     <aside
-      className={`fixed lg:relative top-0 left-0 h-full bg-white transition-all duration-300 overflow-y-auto sidebar-scroll z-50 shadow-[4px_0_24px_rgba(0,0,0,0.02)] border-r border-slate-100
+      className={`app-chrome fixed lg:relative top-0 left-0 h-full bg-white transition-all duration-300 overflow-y-auto sidebar-scroll z-50 shadow-[4px_0_24px_rgba(0,0,0,0.02)] border-r border-slate-100
         ${isOpen ? "w-64 p-4" : "w-20 p-2"}
         ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} lg:translate-x-0`}
       id="main-sidebar"
@@ -584,14 +591,14 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
       <div className="mb-8 flex flex-col items-center justify-center relative">
         <NavLink to="dashboard" className="cursor-pointer block">
           <img
-            src={logo || "https://tzicrm.com/images/TZI-Logo.svg"}
+            src={(isDark && logoDark) || logo || defaultLogo}
             alt="Company Logo"
             className={`w-auto object-contain mx-auto hover:opacity-80 transition-all duration-300 ${
               isOpen ? "h-16" : "h-7"
             }`}
             onError={(e) => {
               e.target.onerror = null;
-              e.target.src = "/images/TZI_Logo-04_-_Copy-removebg-preview.png";
+              e.target.src = brandLogo;
             }}
           />
         </NavLink>

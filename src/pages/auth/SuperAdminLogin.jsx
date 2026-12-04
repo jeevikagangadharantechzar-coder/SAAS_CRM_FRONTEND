@@ -5,6 +5,7 @@ import { useDispatch } from "react-redux";
 import { Eye, EyeOff } from "lucide-react";
 import { setSuperAdminCredentials } from "../../store/authSlice";
 import { validateForm, requiredFields, requiredString, requiredEmail } from "../../utils/formValidation";
+import { useBrandLogo } from "../../theme";
 
 const loginRequiredSchema = requiredFields({
   email: requiredEmail("Email address"),
@@ -17,6 +18,7 @@ const mfaRequiredSchema = requiredFields({
 const BASE_URL = import.meta.env.VITE_SI_URI || "http://localhost:5000";
 
 const SuperAdminLogin = () => {
+  const brandLogo = useBrandLogo();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -142,7 +144,7 @@ const SuperAdminLogin = () => {
         <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 items-center justify-center p-8">
           <div className="text-center">
             <img
-              src={platformLogo ? `${BASE_URL}/${platformLogo}` : "/images/TZI_Logo-04_-_Copy-removebg-preview.png"}
+              src={platformLogo ? `${BASE_URL}/${platformLogo}` : brandLogo}
               alt="TZI Logo"
               className="w-full max-w-xs mx-auto mb-6"
               onError={(e) => {
@@ -160,7 +162,7 @@ const SuperAdminLogin = () => {
         <div className="flex flex-col justify-center w-full lg:w-1/2 p-8 lg:p-12 bg-white">
           <div className="mb-6 lg:hidden flex justify-center">
             <img
-              src={platformLogo ? `${BASE_URL}/${platformLogo}` : "/images/TZI_Logo-04_-_Copy-removebg-preview.png"}
+              src={platformLogo ? `${BASE_URL}/${platformLogo}` : brandLogo}
               alt="TZI Logo"
               className="w-32 h-auto"
               onError={(e) => {

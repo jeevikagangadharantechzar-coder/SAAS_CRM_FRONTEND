@@ -21,3 +21,11 @@ export const getGlobalSettings = () => {
   }
   return settingsPromise;
 };
+
+export const SETTINGS_UPDATED_EVENT = "crm:settings-updated";
+
+// Drop the cached response and tell listeners (e.g. Sidebar logo) to re-read.
+export const refreshGlobalSettings = () => {
+  settingsPromise = null;
+  window.dispatchEvent(new Event(SETTINGS_UPDATED_EVENT));
+};

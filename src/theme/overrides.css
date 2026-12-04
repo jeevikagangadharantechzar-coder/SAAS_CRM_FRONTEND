@@ -45,46 +45,46 @@
 
 /* ---- neutral dark backgrounds stay dark -------------------------------- */
 :where(html.dark) .bg-gray-600 {
-  background-color: var(--palette-steel);
+  background-color: #5A5A5A;
 }
 :where(html.dark) .hover\:bg-gray-700:hover {
-  background-color: var(--palette-slate);
+  background-color: #3D3D3D;
 }
 :where(html.dark) .bg-gray-800,
 :where(html.dark) .bg-slate-800 {
-  background-color: color-mix(in srgb, var(--palette-navy) 40%, var(--palette-slate));
+  background-color: #333333;
 }
 :where(html.dark) .border-slate-800 {
-  border-color: var(--palette-slate);
+  border-color: var(--theme-border-strong);
 }
 :where(html.dark) .bg-gray-900,
 :where(html.dark) .hover\:bg-gray-900:hover,
 :where(html.dark) .hover\:bg-slate-900:hover {
-  background-color: var(--palette-ink);
+  background-color: #0A0A0A;
 }
 :where(html.dark) .bg-slate-900\/40 {
-  background-color: color-mix(in srgb, var(--palette-ink) 40%, transparent);
+  background-color: color-mix(in srgb, #0A0A0A 40%, transparent);
 }
 :where(html.dark) .bg-slate-900\/50 {
-  background-color: color-mix(in srgb, var(--palette-ink) 50%, transparent);
+  background-color: color-mix(in srgb, #0A0A0A 50%, transparent);
 }
 :where(html.dark) .bg-slate-900\/60 {
-  background-color: color-mix(in srgb, var(--palette-ink) 60%, transparent);
+  background-color: color-mix(in srgb, #0A0A0A 60%, transparent);
 }
 :where(html.dark) .hover\:bg-slate-900\/70:hover {
-  background-color: color-mix(in srgb, var(--palette-ink) 70%, transparent);
+  background-color: color-mix(in srgb, #0A0A0A 70%, transparent);
 }
 
 /* ---- neutral light text stays light ------------------------------------ */
 :where(html.dark) .text-slate-100 {
-  color: var(--palette-cloud);
+  color: #FFFFFF;
 }
 :where(html.dark) .text-gray-200 {
-  color: color-mix(in srgb, var(--palette-mist) 50%, var(--palette-cloud));
+  color: #F2F2F2;
 }
 :where(html.dark) .text-gray-300,
 :where(html.dark) .text-slate-300 {
-  color: var(--palette-steel);
+  color: #D0D0D0;
 }
 
 /* ---- coloured pastel tints --------------------------------------------- */

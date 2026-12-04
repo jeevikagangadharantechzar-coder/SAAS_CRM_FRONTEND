@@ -10,6 +10,7 @@ import PrivacyPolicyModal from "../../components/legal/PrivacyPolicyModal";
 import TermsModal from "../../components/legal/TermsModal";
 import ExpireModal from "./ExpireModal";
 import { validateForm, requiredFields, requiredString, requiredEmail } from "../../utils/formValidation";
+import { useBrandLogo } from "../../theme";
 
 const loginRequiredSchema = requiredFields({
   email: requiredEmail("Email address"),
@@ -74,6 +75,7 @@ const decodeToken = (token) => {
 };
 
 const Login = () => {
+  const brandLogo = useBrandLogo();
   const { tenantSlug } = useParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -477,11 +479,11 @@ const Login = () => {
         <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 items-center justify-center p-8">
           <div className="text-center">
             <img
-              src={platformLogo || "/images/TZI_Logo-04_-_Copy-removebg-preview.png"}
+              src={platformLogo || brandLogo}
               alt={platformName || "Platform Logo"}
               className="w-full max-w-xs mx-auto mb-6"
               onError={(e) => {
-                e.target.src = "/images/TZI_Logo-04_-_Copy-removebg-preview.png";
+                e.target.src = brandLogo;
               }}
             />
             <h2 className="text-slate-900 mt-6">Welcome Back</h2>
@@ -494,11 +496,11 @@ const Login = () => {
           {/* Mobile Logo */}
           <div className="mb-8 lg:hidden flex justify-center">
             <img
-              src={platformLogo || "/images/TZI_Logo-04_-_Copy-removebg-preview.png"}
+              src={platformLogo || brandLogo}
               alt={platformName || "Platform Logo"}
               className="w-32 h-auto"
               onError={(e) => {
-                e.target.src = "/images/TZI_Logo-04_-_Copy-removebg-preview.png";
+                e.target.src = brandLogo;
               }}
             />
           </div>

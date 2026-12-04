@@ -383,7 +383,7 @@ const Navbar = ({ toggleSidebar }) => {
           </button>
         </div>
       )}
-      <div className="w-full bg-white p-2 sm:p-3 flex justify-between items-center shadow-sm border-b border-gray-200">
+      <div className="app-chrome w-full bg-white p-2 sm:p-3 flex justify-between items-center shadow-sm border-b border-gray-200">
         {/* Sidebar Toggle */}
         <div className="relative group shrink-0">
           <button

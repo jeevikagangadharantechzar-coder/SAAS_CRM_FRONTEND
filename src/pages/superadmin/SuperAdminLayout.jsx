@@ -19,7 +19,7 @@ import {
   UserCog
 } from "lucide-react";
 import { clearSuperAdminCredentials } from "../../store/authSlice";
-import { ThemeToggle } from "../../theme";
+import { ThemeToggle, useBrandLogo } from "../../theme";
 
 const IconCircle = ({ children, isActive }) => (
   <div className={`w-10 h-10 flex items-center justify-center rounded-full shadow-sm border transition-colors ${
@@ -35,6 +35,7 @@ const IconCircle = ({ children, isActive }) => (
 );
 
 const SuperAdminLayout = () => {
+  const brandLogo = useBrandLogo();
   const permissions = useSelector((state) => state.auth.superAdmin?.role?.permissions) || {};
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [pendingUpgrades, setPendingUpgrades] = useState(0);
@@ -121,10 +122,10 @@ const SuperAdminLayout = () => {
   ].filter((item) => !item.permission || permissions[item.permission]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 font-sans transition-colors duration-200">
+    <div className="flex h-screen overflow-hidden bg-app font-sans transition-colors duration-200">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col w-64 bg-white text-slate-800 border-r border-slate-200 transition-transform duration-300 transform lg:translate-x-0 lg:static lg:inset-auto ${
+        className={`fixed inset-y-0 left-0 z-50 app-chrome flex flex-col w-64 bg-white text-slate-800 border-r border-slate-200 transition-transform duration-300 transform lg:translate-x-0 lg:static lg:inset-auto ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -132,11 +133,11 @@ const SuperAdminLayout = () => {
         <div className="flex flex-col items-center justify-center px-6 py-6 border-b border-slate-100 relative">
           <Link to="/superadmin/dashboard" className="cursor-pointer block text-center">
             <img
-              src={platformLogo || "/images/TZI_Logo-04_-_Copy-removebg-preview.png"}
+              src={platformLogo || brandLogo}
               alt="Platform Logo"
               className="h-16 w-auto object-contain mx-auto hover:opacity-80 transition-opacity"
               onError={(e) => {
-                e.target.src = "/images/TZI_Logo-04_-_Copy-removebg-preview.png";
+                e.target.src = brandLogo;
               }}
             />
             <span className="text-sm font-bold tracking-wider text-[#008ecc] dark:text-[#33b8ff] mt-2 block">SuperAdmin Portal</span>
@@ -204,7 +205,7 @@ const SuperAdminLayout = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top Header */}
-        <header className="flex items-center justify-between px-6 py-4 bg-white border-b border-slate-200 shadow-sm z-10 transition-colors duration-200">
+        <header className="app-chrome flex items-center justify-between px-6 py-4 bg-white border-b border-slate-200 shadow-sm z-10 transition-colors duration-200">
           <div className="flex items-center space-x-4">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -225,7 +226,7 @@ const SuperAdminLayout = () => {
         </header>
 
         {/* Dashboard Views Container */}
-        <main className="flex-1 overflow-y-auto p-6 bg-slate-50 transition-colors duration-200">
+        <main className="flex-1 overflow-y-auto p-6 bg-app transition-colors duration-200">
           <Outlet />
         </main>
       </div>

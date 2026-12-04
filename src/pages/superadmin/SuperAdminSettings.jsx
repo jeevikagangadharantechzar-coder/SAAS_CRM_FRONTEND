@@ -21,6 +21,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import MfaSetupModal from "../../components/MfaSetupModal";
+import { useBrandLogo } from "../../theme";
 
 
 const API_BASE = import.meta.env.VITE_SI_URI || "http://localhost:5000";
@@ -315,6 +316,7 @@ const ResetButton = ({ onClick }) => (
 );
 
 const SuperAdminSettings = () => {
+  const brandLogo = useBrandLogo();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [logoUploading, setLogoUploading] = useState(false);
@@ -637,10 +639,10 @@ const SuperAdminSettings = () => {
                 </label>
                 <div className="flex items-center gap-4">
                   <img
-                    src={logoPreview || "/images/TZI_Logo-04_-_Copy-removebg-preview.png"}
+                    src={logoPreview || brandLogo}
                     alt="Platform logo"
                     className="h-14 w-auto object-contain border border-slate-200 rounded-lg p-1 bg-slate-50"
-                    onError={(e) => { e.target.src = "/images/TZI_Logo-04_-_Copy-removebg-preview.png"; }}
+                    onError={(e) => { e.target.src = brandLogo; }}
                   />
                   <button
                     type="button"

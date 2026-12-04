@@ -15,6 +15,7 @@ import { UploadCloud, Save, Image, Globe, Bookmark, Send, Video, CheckCircle, XC
 import MfaSetupModal from "../../components/MfaSetupModal";
 import { ThemeToggle } from "../../theme";
 import { INDIAN_STATES } from "../../constants/indianStates";
+import { refreshGlobalSettings } from "../../utils/globalSettings";
 
 const authHeader = () => ({
   headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
@@ -46,6 +47,8 @@ export default function Settings() {
 
   const [logo, setLogo] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [logoDark, setLogoDark] = useState(null);
+  const [selectedDarkFile, setSelectedDarkFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [companyName, setCompanyName] = useState("");
   const [favicon, setFavicon] = useState(null);
@@ -166,6 +169,7 @@ export default function Settings() {
       } else {
         setLogo(null);
       }
+      setLogoDark(data?.logoDark ? `${baseUrl}/${data.logoDark.replace(/\\/g, "/")}` : null);
       if (data?.favicon) {
         const faviconUrl = `${baseUrl}/${data.favicon.replace(/\\/g, "/")}`;
         setFavicon(faviconUrl);
@@ -274,29 +278,34 @@ export default function Settings() {
   };
 
 /* ── Handle Logo Upload Function ─────────────────────── */
+  // Uploads whichever logos were picked: light-theme → /settings/logo, dark-theme → /settings/logo-dark
   const handleUpload = async () => {
-    if (!selectedFile) {
-      toast.error("Please select a logo image");
+    if (!selectedFile && !selectedDarkFile) {
+      toast.error("Please select a light or dark mode logo image");
       return;
     }
 
     try {
       setLoading(true);
       const token = localStorage.getItem("token");
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "multipart/form-data",
+      };
+      const send = (endpoint, file) => {
+        const formData = new FormData();
+        formData.append("logo", file);
+        return axios.post(`${API_URL}/settings/${endpoint}`, formData, { headers });
+      };
 
-      const formData = new FormData();
-      formData.append("logo", selectedFile);
-
-      await axios.post(`${API_URL}/settings/logo`, formData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      if (selectedFile) await send("logo", selectedFile);
+      if (selectedDarkFile) await send("logo-dark", selectedDarkFile);
 
       toast.success("Logo updated successfully!");
       setSelectedFile(null);
+      setSelectedDarkFile(null);
       fetchSettings();
+      refreshGlobalSettings();
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.message || "Upload failed");
@@ -529,36 +538,83 @@ export default function Settings() {
                 )}
               </div>
 
-              {/* Logo Preview */}
-              <div className="flex justify-center">
-                {logo ? (
-                  <div className="relative group">
-                    <img
-                      src={logo}
-                      alt="Company Logo"
-                      className="h-20 sm:h-24 w-auto max-w-[200px] object-contain border-2 border-gray-100 rounded-xl p-3 bg-gray-50 group-hover:border-blue-200 transition-all"
-                    />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 rounded-xl transition-all"></div>
+              {/* Light / Dark mode logos — previews use fixed backgrounds so each
+                  shows exactly how it will look in that theme */}
+              {[
+                {
+                  key: "light",
+                  label: "Light mode logo",
+                  hint: "Shown on the white sidebar",
+                  src: logo,
+                  previewBg: "#ffffff",
+                  previewBorder: "#e5e7eb",
+                  emptyText: "No logo uploaded",
+                  emptyColor: "#6b7280",
+                  selected: selectedFile,
+                  onChange: handleFileChange,
+                },
+                {
+                  key: "dark",
+                  label: "Dark mode logo",
+                  hint: "Shown on the black sidebar (uses light logo if empty)",
+                  src: logoDark,
+                  previewBg: "#000000",
+                  previewBorder: "#2e2e2e",
+                  emptyText: logo ? "Using light logo" : "No logo uploaded",
+                  emptyColor: "#a8a8a8",
+                  selected: selectedDarkFile,
+                  onChange: (e) => setSelectedDarkFile(e.target.files[0]),
+                },
+              ].map((slot) => (
+                <div key={slot.key} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs sm:text-sm font-medium text-gray-700">
+                      {slot.label}
+                    </label>
+                    <span className="text-[11px] text-gray-500">{slot.hint}</span>
                   </div>
-                ) : (
-                  <div className="h-20 sm:h-24 w-full max-w-[200px] flex items-center justify-center border-2 border-dashed border-gray-200 rounded-xl bg-gray-50 text-gray-400 text-sm">
-                    <span className="text-xs sm:text-sm">No logo uploaded</span>
+                  <div
+                    className="h-20 sm:h-24 w-full flex items-center justify-center rounded-xl p-3 border-2"
+                    style={{
+                      backgroundColor: slot.previewBg,
+                      borderColor: slot.previewBorder,
+                      borderStyle: slot.src || slot.selected ? "solid" : "dashed",
+                    }}
+                  >
+                    {slot.selected ? (
+                      <img
+                        src={URL.createObjectURL(slot.selected)}
+                        alt={`${slot.label} (new)`}
+                        className="h-full w-auto max-w-[200px] object-contain"
+                      />
+                    ) : slot.src ? (
+                      <img
+                        src={slot.src}
+                        alt={slot.label}
+                        className="h-full w-auto max-w-[200px] object-contain"
+                      />
+                    ) : slot.key === "dark" && logo ? (
+                      <img
+                        src={logo}
+                        alt="Light logo used in dark mode"
+                        className="h-full w-auto max-w-[200px] object-contain opacity-60"
+                        title={slot.emptyText}
+                      />
+                    ) : (
+                      <span className="text-xs sm:text-sm" style={{ color: slot.emptyColor }}>
+                        {slot.emptyText}
+                      </span>
+                    )}
                   </div>
-                )}
-              </div>
-
-              {/* File Input */}
-              <div className="space-y-2">
-                <label className="text-xs sm:text-sm font-medium text-gray-700">
-                  Upload new logo
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="w-full text-xs sm:text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-gray-200 rounded-lg p-1"
-                />
-              </div>
+                  <input
+                    key={`${slot.key}-${slot.src || "none"}`}
+                    type="file"
+                    accept="image/*"
+                    onChange={slot.onChange}
+                    className="w-full text-xs sm:text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-gray-200 rounded-lg p-1"
+                  />
+                </div>
+              ))}
             </div>
 
             {/* Action Button */}

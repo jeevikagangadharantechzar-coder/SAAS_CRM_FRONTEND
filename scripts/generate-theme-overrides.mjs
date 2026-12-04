@@ -112,11 +112,11 @@ rule(forVariants("bg-gray-white"), "background-color: var(--theme-surface);"); /
 /* 2. NEUTRAL DARK BACKGROUNDS STAY DARK ------------------------------------- */
 section("neutral dark backgrounds stay dark");
 const darkBg = {
-  600: "var(--palette-steel)",
-  700: "var(--palette-slate)",
-  800: "color-mix(in srgb, var(--palette-navy) 40%, var(--palette-slate))",
-  900: "var(--palette-ink)",
-  950: "var(--palette-ink)",
+  600: "#5A5A5A",
+  700: "#3D3D3D",
+  800: "#333333",
+  900: "#0A0A0A",
+  950: "#000000",
 };
 for (const [shade, val] of Object.entries(darkBg)) {
   const all = (fn) => NEUTRALS.map((n) => fn(`${n}-${shade}`));
@@ -128,17 +128,17 @@ for (const [shade, val] of Object.entries(darkBg)) {
     rule(all((c) => VARIANTS[""](`from-${c}`)), `--tw-gradient-from: ${val};`);
     rule(all((c) => VARIANTS[""](`via-${c}`)), `--tw-gradient-via: ${val};`);
     rule(all((c) => VARIANTS[""](`to-${c}`)), `--tw-gradient-to: ${val};`);
-    rule(all((c) => VARIANTS[""](`border-${c}`)), "border-color: var(--palette-slate);");
+    rule(all((c) => VARIANTS[""](`border-${c}`)), "border-color: var(--theme-border-strong);");
   }
 }
 
 /* 3. NEUTRAL LIGHT TEXT STAYS LIGHT ----------------------------------------- */
 section("neutral light text stays light");
 const lightText = {
-  50: "var(--palette-cloud)",
-  100: "var(--palette-cloud)",
-  200: "color-mix(in srgb, var(--palette-mist) 50%, var(--palette-cloud))",
-  300: "var(--palette-steel)",
+  50: "#FFFFFF",
+  100: "#FFFFFF",
+  200: "#F2F2F2",
+  300: "#D0D0D0",
 };
 for (const [shade, val] of Object.entries(lightText)) {
   rule(NEUTRALS.flatMap((n) => forVariants(`text-${n}-${shade}`)), `color: ${val};`);

@@ -32,17 +32,17 @@ const LIGHT = {
 };
 
 const DARK = {
-  bg: PALETTE.ink,
-  surface: PALETTE.navy,
-  surfaceMuted: "#121B26",
-  border: "#2F4359",
-  borderStrong: PALETTE.slate,
-  text: PALETTE.cloud,
-  textSecondary: PALETTE.mist,
-  textMuted: PALETTE.steel,
-  grid: "#2F4359",
-  tooltipBg: PALETTE.cloud,
-  tooltipText: PALETTE.ink,
+  bg: "#141414",
+  surface: "#1F1F1F",
+  surfaceMuted: "#181818",
+  border: "#2E2E2E",
+  borderStrong: "#3D3D3D",
+  text: "#FFFFFF",
+  textSecondary: "#E6E6E6",
+  textMuted: "#A8A8A8",
+  grid: "#2E2E2E",
+  tooltipBg: "#FFFFFF",
+  tooltipText: "#000000",
 };
 
 export const getThemeColors = (resolvedTheme) => ({

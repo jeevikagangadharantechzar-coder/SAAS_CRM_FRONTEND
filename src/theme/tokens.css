@@ -43,6 +43,8 @@ html[data-theme="light"] {
   --theme-scrollbar-thumb-hover: var(--palette-steel);
   --theme-tooltip-bg: var(--palette-navy);
   --theme-tooltip-text: var(--palette-cloud);
+  --theme-chrome: #ffffff;
+  --theme-chrome-border: #D5DCE2;
 
   /* Neutral scale (gray / slate / zinc / neutral / stone) mapped onto the palette */
   --tz-n-50: var(--palette-cloud);
@@ -59,42 +61,52 @@ html[data-theme="light"] {
 }
 
 /* ---- DARK THEME ----------------------------------------------------------- */
+/* Neutral true-black theme: pure-black app chrome (navbar + sidebar) over a
+   slightly lifted near-black page, with charcoal cards on top. */
 html.dark,
 html[data-theme="dark"] {
   color-scheme: dark;
 
-  --theme-bg: var(--palette-ink);
-  --theme-surface: var(--palette-navy);
-  --theme-surface-muted: #121B26 /* 60% ink + navy */;
-  --theme-surface-hover: #26384B /* 65% navy + slate */;
-  --theme-surface-raised: #223244 /* 80% navy + slate */;
-  --theme-border: #2F4359 /* 35% navy + slate */;
-  --theme-border-strong: var(--palette-slate);
-  --theme-text: var(--palette-cloud);
-  --theme-text-secondary: var(--palette-mist);
-  --theme-text-muted: var(--palette-steel);
-  --theme-input-bg: var(--palette-navy);
-  --theme-overlay: rgb(10 16 24 / 0.75);
-  --theme-scrollbar-track: var(--palette-ink);
-  --theme-scrollbar-thumb: var(--palette-slate);
-  --theme-scrollbar-thumb-hover: var(--palette-steel);
-  --theme-tooltip-bg: var(--palette-cloud);
-  --theme-tooltip-text: var(--palette-ink);
+  --theme-chrome: #000000;          /* navbar + sidebar                      */
+  --theme-chrome-border: #1F1F1F;   /* hairline between chrome and page      */
+  --theme-bg: #141414;              /* page background                       */
+  --theme-surface: #1F1F1F;         /* cards, modals, dropdowns              */
+  --theme-surface-muted: #181818;
+  --theme-surface-hover: #2A2A2A;
+  --theme-surface-raised: #242424;
+  --theme-border: #2E2E2E;
+  --theme-border-strong: #3D3D3D;
+  --theme-text: #FFFFFF;
+  --theme-text-secondary: #E6E6E6;
+  --theme-text-muted: #A8A8A8;
+  --theme-input-bg: #1A1A1A;
+  --theme-overlay: rgb(0 0 0 / 0.75);
+  --theme-scrollbar-track: #141414;
+  --theme-scrollbar-thumb: #3D3D3D;
+  --theme-scrollbar-thumb-hover: #5A5A5A;
+  --theme-tooltip-bg: #FFFFFF;
+  --theme-tooltip-text: #000000;
 
   /* Inverted neutral scale: light shades become dark surfaces, dark shades
      (used for text) become light. Shades that are used as *dark backgrounds*
      or *light text* in light mode are corrected in overrides.css. */
-  --tz-n-50: #121B26 /* 60% ink + navy */;
-  --tz-n-100: #26384B /* 65% navy + slate */;
-  --tz-n-200: #2F4359 /* 35% navy + slate */;
-  --tz-n-300: var(--palette-slate);
-  --tz-n-400: var(--palette-steel);
-  --tz-n-500: #8D9EAF /* 60% steel + mist */;
-  --tz-n-600: #A6B4C2 /* 25% steel + mist */;
-  --tz-n-700: var(--palette-mist);
-  --tz-n-800: #DBE1E6 /* 40% mist + cloud */;
-  --tz-n-900: var(--palette-cloud);
-  --tz-n-950: var(--palette-cloud);
+  --tz-n-50: #181818;
+  --tz-n-100: #2A2A2A;
+  --tz-n-200: #2E2E2E;
+  --tz-n-300: #3D3D3D;
+  --tz-n-400: #A8A8A8;
+  --tz-n-500: #B8B8B8;
+  --tz-n-600: #D0D0D0;
+  --tz-n-700: #E6E6E6;
+  --tz-n-800: #F5F5F5;
+  --tz-n-900: #FFFFFF;
+  --tz-n-950: #FFFFFF;
+}
+
+/* App chrome (navbar + sidebar) — add class "app-chrome" to the element */
+html.dark .app-chrome {
+  background-color: var(--theme-chrome) !important;
+  border-color: var(--theme-chrome-border) !important;
 }
 
 /* ---- Feed the neutral scale into every Tailwind neutral palette ----------- */
@@ -157,6 +169,7 @@ html[data-theme="dark"] {
    palette-ink / navy / slate / steel / mist / cloud (raw palette)            */
 @theme inline {
   --color-app: var(--theme-bg);
+  --color-chrome: var(--theme-chrome);
   --color-surface: var(--theme-surface);
   --color-surface-muted: var(--theme-surface-muted);
   --color-surface-hover: var(--theme-surface-hover);

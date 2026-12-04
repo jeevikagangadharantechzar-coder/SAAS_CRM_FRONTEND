@@ -296,7 +296,7 @@ html.dark .leaflet-popup-content-wrapper,
 html.dark .leaflet-popup-tip { background: var(--theme-surface) !important; color: var(--theme-text) !important; }
 html.dark .leaflet-bar a,
 html.dark .leaflet-bar a:hover { background-color: var(--theme-surface) !important; color: var(--theme-text) !important; border-color: var(--theme-border) !important; }
-html.dark .leaflet-control-attribution { background: rgb(29 43 58 / 0.8) !important; color: var(--theme-text-muted) !important; }
+html.dark .leaflet-control-attribution { background: rgb(31 31 31 / 0.8) !important; color: var(--theme-text-muted) !important; }
 html.dark .leaflet-control-attribution a { color: var(--palette-mist) !important; }
 
 /* ---- Reactour product tours ---------------------------------------------- */

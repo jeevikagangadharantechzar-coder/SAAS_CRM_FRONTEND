@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Eye, EyeOff, Lock, CheckCircle2, AlertCircle, ArrowLeft } from "lucide-react";
 import { validateForm, requiredFields, requiredString } from "../../utils/formValidation";
+import { useBrandLogo } from "../../theme";
 
 const resetRequiredSchema = requiredFields({
   password: requiredString("New password"),
@@ -10,6 +11,7 @@ const resetRequiredSchema = requiredFields({
 });
 
 const ResetPassword = () => {
+  const brandLogo = useBrandLogo();
   const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
   const SI_URI = import.meta.env.VITE_SI_URI || "http://localhost:5000";
   const { token, tenantSlug } = useParams();
@@ -119,7 +121,7 @@ const handleReset = async (e) => {
         {/* Logo Section */}
         <div className="flex justify-center mb-6">
           <img 
-            src="/images/TZI_Logo-04_-_Copy-removebg-preview.png" 
+            src={brandLogo} 
             alt="TZI Logo" 
             className="h-16 object-contain"
           />
