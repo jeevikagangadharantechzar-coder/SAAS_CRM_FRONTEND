@@ -20,6 +20,7 @@ import { TourProvider, useTour } from "@reactour/tour";
 import { initSocket, getSocket } from "../../utils/socket";
 import { exportRowsToExcel, downloadExcelTemplate, parseExcelFile } from "../../utils/excelImportExport";
 import LinkedWorkModal from "../components/LinkedWorkModal";
+import ImportAssignModeDialog from "../../components/ImportAssignModeDialog";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -30,7 +31,7 @@ const DEAL_COLUMNS = [
   { key: "companyName",     label: "Company Name" },
   { key: "phoneNumber",     label: "Phone Number" },
   { key: "dealTitle",       label: "Deal Title" },
-  { key: "assignedTo",      label: "Assigned To (Email)" },
+  { key: "assignedTo",      label: "Assigned To (Email or Name)", aliases: ["Assigned To (Email)"] },
   { key: "value",           label: "Value" },
   { key: "currency",        label: "Currency" },
   { key: "clientType",      label: "Client Type (B2B/B2C)" },
@@ -678,28 +679,57 @@ function AllDealsComponent() {
     importFileInputRef.current?.click();
   };
 
+  // Admin import of a file that already has assignees waits here until they
+  // pick "as per the file" or "use the rotation" (ImportAssignModeDialog).
+  const [pendingDealImport, setPendingDealImport] = useState(null); // { rows, filledCount }
+
   const handleImportFileChange = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
 
+    let rows;
     try {
       setImporting(true);
-      const rows = await parseExcelFile(file, DEAL_COLUMNS);
-      if (!rows.length) {
-        toast.error("No rows found in the uploaded file");
-        return;
-      }
+      rows = await parseExcelFile(file, DEAL_COLUMNS);
+    } catch (err) {
+      console.error("Import deals error:", err);
+      toast.error("Couldn't read that file");
+      setImporting(false);
+      return;
+    }
+    setImporting(false);
+    if (!rows.length) {
+      toast.error("No rows found in the uploaded file");
+      return;
+    }
 
+    // Only the Admin's import uses the Assigned To column (a Sales-type
+    // user's import is always assigned to themselves), so only ask the Admin.
+    const filledCount = rows.filter((r) => String(r.assignedTo || "").trim()).length;
+    if (userRole === "Admin" && filledCount > 0) {
+      setPendingDealImport({ rows, filledCount });
+      return;
+    }
+    await sendDealImport(rows, "rotation");
+  };
+
+  const sendDealImport = async (rows, assignMode) => {
+    try {
+      setImporting(true);
       const token = localStorage.getItem("token");
       const { data } = await axios.post(
         `${API_URL}/deals/bulk-import`,
-        { deals: rows },
+        { deals: rows, assignMode },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
       if (data.created > 0) {
-        toast.success(`Imported ${data.created} deal(s)${data.failed ? `, ${data.failed} failed` : ""}`);
+        const a = data.assignment;
+        const how = a
+          ? ` — ${[a.fromFile && `${a.fromFile} as per file`, a.fromRotation && `${a.fromRotation} by rotation`, a.unassigned && `${a.unassigned} unassigned`].filter(Boolean).join(", ")}`
+          : "";
+        toast.success(`Imported ${data.created} deal(s)${data.failed ? `, ${data.failed} failed` : ""}${how}`);
       }
       if (data.failed > 0) {
         console.warn("Deal import errors:", data.errors);
@@ -1764,6 +1794,20 @@ function AllDealsComponent() {
         </div>,
         document.body
       )}
+
+      {/* Admin import with assignees in the file: as per file, or the rotation? */}
+      <ImportAssignModeDialog
+        open={!!pendingDealImport}
+        entity="deals"
+        rowCount={pendingDealImport?.rows.length || 0}
+        filledCount={pendingDealImport?.filledCount || 0}
+        onCancel={() => setPendingDealImport(null)}
+        onConfirm={(mode) => {
+          const rows = pendingDealImport.rows;
+          setPendingDealImport(null);
+          sendDealImport(rows, mode);
+        }}
+      />
 
       {/* Export Modal */}
       <Dialog open={showExportModal} onOpenChange={setShowExportModal}>

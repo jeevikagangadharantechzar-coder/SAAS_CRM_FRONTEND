@@ -42,6 +42,7 @@ import LeadsPipelineView from "./LeadsPipelineView";
 import LinkedWorkModal from "../components/LinkedWorkModal";
 import LeadLossModal from "./LeadLossModal";
 import LeadColumnsModal from "./LeadColumnsModal";
+import ImportAssignModeDialog from "../../components/ImportAssignModeDialog";
 
 import { initSocket, getSocket } from "../../utils/socket";
 import {
@@ -149,7 +150,7 @@ const LEAD_COLUMNS = [
   { key: "requirement", label: "Requirement", wrap: true },
   // Lead Management
   { key: "status", label: "Status" },
-  { key: "assignTo", label: "Assign To (Email)" },
+  { key: "assignTo", label: "Assign To (Email or Name)", aliases: ["Assign To (Email)"] },
   { key: "followUpDate", label: "Follow-up Date (YYYY-MM-DD)", type: "date" },
   // Additional Information
   { key: "notes", label: "Notes", wrap: true },
@@ -795,28 +796,26 @@ const updateFilter = (key, value, setter) => {
     importFileInputRef.current?.click();
   };
 
-  const handleImportFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // allow re-selecting the same file later
-    if (!file) return;
+  // Admin import of a file that already has assignees waits here until they
+  // pick "as per the file" or "use the rotation" (ImportAssignModeDialog).
+  const [pendingLeadImport, setPendingLeadImport] = useState(null); // { rows, filledCount }
 
+  const sendLeadImport = async (rows, assignMode) => {
     try {
       setImporting(true);
-      const rows = await parseExcelFile(file, LEAD_COLUMNS);
-      if (!rows.length) {
-        toast.error("No rows found in the uploaded file");
-        return;
-      }
-
       const token = localStorage.getItem("token");
       const { data } = await axios.post(
         `${API_URL}/leads/bulk-import`,
-        { leads: rows },
+        { leads: rows, assignMode },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
       if (data.created > 0) {
-        toast.success(`Imported ${data.created} lead(s)${data.failed ? `, ${data.failed} failed` : ""}`);
+        const a = data.assignment;
+        const how = a
+          ? ` — ${[a.fromFile && `${a.fromFile} as per file`, a.fromRotation && `${a.fromRotation} by rotation`, a.unassigned && `${a.unassigned} unassigned`].filter(Boolean).join(", ")}`
+          : "";
+        toast.success(`Imported ${data.created} lead(s)${data.failed ? `, ${data.failed} failed` : ""}${how}`);
       }
       if (data.failed > 0) {
         console.warn("Lead import errors:", data.errors);
@@ -829,6 +828,37 @@ const updateFilter = (key, value, setter) => {
     } finally {
       setImporting(false);
     }
+  };
+
+  const handleImportFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file later
+    if (!file) return;
+
+    let rows;
+    try {
+      setImporting(true);
+      rows = await parseExcelFile(file, LEAD_COLUMNS);
+    } catch (err) {
+      console.error("Import leads error:", err);
+      toast.error("Couldn't read that file");
+      setImporting(false);
+      return;
+    }
+    setImporting(false);
+    if (!rows.length) {
+      toast.error("No rows found in the uploaded file");
+      return;
+    }
+
+    // Only the Admin's import uses the Assign To column (a Sales-type user's
+    // import is always assigned to themselves), so only ask the Admin.
+    const filledCount = rows.filter((r) => String(r.assignTo || "").trim()).length;
+    if (userRole === "Admin" && filledCount > 0) {
+      setPendingLeadImport({ rows, filledCount });
+      return;
+    }
+    await sendLeadImport(rows, "rotation");
   };
 
   // Fetch target-linked lead IDs for sales users
@@ -2226,6 +2256,20 @@ const updateFilter = (key, value, setter) => {
         </div>,
         document.body
       )}
+
+      {/* Admin import with assignees in the file: as per file, or the rotation? */}
+      <ImportAssignModeDialog
+        open={!!pendingLeadImport}
+        entity="leads"
+        rowCount={pendingLeadImport?.rows.length || 0}
+        filledCount={pendingLeadImport?.filledCount || 0}
+        onCancel={() => setPendingLeadImport(null)}
+        onConfirm={(mode) => {
+          const rows = pendingLeadImport.rows;
+          setPendingLeadImport(null);
+          sendLeadImport(rows, mode);
+        }}
+      />
 
       {/* Table Columns picker (Admin only) — applies to every user */}
       {userRole === "Admin" && (

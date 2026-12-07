@@ -16,6 +16,7 @@ import MfaSetupModal from "../../components/MfaSetupModal";
 import { ThemeToggle } from "../../theme";
 import { INDIAN_STATES } from "../../constants/indianStates";
 import { refreshGlobalSettings } from "../../utils/globalSettings";
+import LeadAssignmentCard from "./LeadAssignmentCard";
 
 const authHeader = () => ({
   headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
@@ -40,6 +41,15 @@ export default function Settings() {
     try {
       const user = JSON.parse(localStorage.getItem("user") || "{}");
       return user?.role?.name?.toLowerCase() === "sales";
+    } catch {
+      return false;
+    }
+  })();
+
+  const isAdmin = (() => {
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      return user?.role?.name?.toLowerCase() === "admin";
     } catch {
       return false;
     }
@@ -1283,6 +1293,9 @@ export default function Settings() {
             </button>
           </div>
           )}
+
+          {/* ================= LEAD ASSIGNMENT CARD (Admin only) ================= */}
+          {isAdmin && <LeadAssignmentCard />}
 
           {/* Appearance (Light / Dark theme) */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6 mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

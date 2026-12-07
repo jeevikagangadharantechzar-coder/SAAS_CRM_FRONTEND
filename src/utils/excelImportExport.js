@@ -156,9 +156,13 @@ export const parseExcelFile = (file, columns) => {
         const sheet = wb.Sheets[firstSheetName];
         const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: "", raw: false });
 
+        // `aliases` = older header spellings that still map to the same key,
+        // so files made from a previous template keep importing.
         const labelToKey = {};
-        columns.forEach(({ key, label }) => {
-          labelToKey[label.trim().toLowerCase()] = key;
+        columns.forEach(({ key, label, aliases = [] }) => {
+          [label, ...aliases].forEach((l) => {
+            labelToKey[String(l).trim().toLowerCase()] = key;
+          });
         });
 
         const rows = rawRows.map((rawRow) => {
