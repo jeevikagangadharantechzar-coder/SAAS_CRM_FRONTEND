@@ -1,5 +1,5 @@
   import React, { useMemo, useState, useEffect, useRef, useCallback } from "react";
-  import { hasRolePermission } from "../../utils/roles";
+  import { hasRolePermission, isTeamManager } from "../../utils/roles";
   import { DndProvider, useDrag, useDrop } from "react-dnd";
   import { HTML5Backend } from "react-dnd-html5-backend";
   import axios from "axios";
@@ -351,6 +351,8 @@ const STAGES = [
     const canEditDeleteDeal = (deal) => {
       // Closed Won deals can be edited; deleting them is blocked in handleDeleteClick.
       if (userRole === "Admin") return true;
+      // Team managers work on their team's deals (the board only shows those).
+      if (isTeamManager()) return true;
       return deal.assignedTo && deal.assignedTo._id === userId;
     };
 
@@ -513,7 +515,7 @@ const STAGES = [
 
     // Handle delete confirmation
     const handleDeleteClick = (deal) => {
-      if (deal.stage === "Closed Won" || !canEditDeleteDeal(deal)) {
+      if (deal.stage === "Closed Won" || !canEditDeleteDeal(deal) || isTeamManager()) {
         toast.error(
           deal.stage === "Closed Won"
             ? "Closed Won deals cannot be deleted"
@@ -743,6 +745,8 @@ const STAGES = [
             <p className="text-base text-slate-600 mt-1">
               {userRole === "Admin"
                 ? "Viewing all deals"
+                : isTeamManager()
+                ? "Viewing your team's deals"
                 : "Viewing deals assigned to you"}
             </p>
           </div>
@@ -1012,7 +1016,7 @@ const STAGES = [
 
     // Check if user can edit/delete this deal
     const canEditDelete =
-      userRole === "Admin" || (deal.assignedTo && deal.assignedTo._id === userId);
+      userRole === "Admin" || isTeamManager() || (deal.assignedTo && deal.assignedTo._id === userId);
 
     // Close menu when clicking outside
     useEffect(() => {
@@ -1119,7 +1123,7 @@ const STAGES = [
                   >
                     View
                   </button>
-                  {!isWon && (
+                  {!isWon && !isTeamManager() && (
                     <button
                       className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-100"
                       onClick={() => {

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import ModalCalendar from "./ModalCalender";
+import { personLabel } from "../../utils/roles";
 import {
   Dialog,
   DialogContent,
@@ -162,6 +163,9 @@ const ListActivity = ({ activities, setActivities, fetchActivities }) => {
                     {activity.assignedTo
                       ? `${activity.assignedTo.firstName} ${activity.assignedTo.lastName}`
                       : "-"}
+                    {personLabel(activity.createdBy) && (
+                      <div className="text-xs text-gray-400 mt-0.5">by {personLabel(activity.createdBy)}</div>
+                    )}
                   </td>
 
                   <td className="p-3">

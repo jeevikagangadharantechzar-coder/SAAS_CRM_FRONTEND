@@ -9,6 +9,9 @@ import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { validateForm, requiredFields, requiredString } from "../../utils/formValidation";
+import { isTeamManager, personLabel } from "../../utils/roles";
+import useTeamManagers, { managerOptionLabel } from "../../hooks/useTeamManagers";
+import ManagerReplaceWarning from "../../components/ManagerReplaceWarning";
 
 const dealEditRequiredSchema = requiredFields({
   dealName: requiredString("Deal name"),
@@ -1130,6 +1133,8 @@ function Pipeline_modal_view() {
   })();
 
   const isAdmin = userRole === "Admin";
+  // Admin only: team managers for the deal's optional "Manager" field.
+  const teamManagers = useTeamManagers(isAdmin);
   const canSeeTab = {
     tasks_targets: isAdmin || userPermissions.task_management || userPermissions.target_management
       || userPermissions.assigned_tasks || userPermissions.my_targets,
@@ -1205,15 +1210,18 @@ function Pipeline_modal_view() {
     return localStorage.getItem("token");
   };
 
-  // Assign To options — only Admins can reassign a deal, matching CreateDeal.jsx.
+  // Assign To options — only Admins (anyone) and team managers (their own
+  // active team) can reassign a deal, matching CreateDeal.jsx.
   useEffect(() => {
-    if (userRole !== "Admin") return;
+    if (userRole !== "Admin" && !isTeamManager()) return;
     const fetchSalesUsers = async () => {
       try {
-        const res = await axios.get(`${API_URL}/users/sales`, {
+        const manager = isTeamManager();
+        const res = await axios.get(`${API_URL}/users/${manager ? "my-team" : "sales"}`, {
           headers: { Authorization: `Bearer ${getAuthToken()}` },
         });
-        setSalesUsers(res.data.users || []);
+        const list = res.data.users || [];
+        setSalesUsers(manager ? list.filter((u) => u.status !== "Inactive") : list);
       } catch (err) {
         console.error("Failed to fetch sales users:", err);
       }
@@ -2041,6 +2049,7 @@ function Pipeline_modal_view() {
       latitude: deal.latitude || "",
       longitude: deal.longitude || "",
       assignTo: deal.assignedTo?._id || "",
+      manager: deal.manager?._id || deal.manager || "",
       customFields: (deal.customFields || []).map((f) => ({
         id: nextCfId(),
         cardTitle: f.cardTitle || "",
@@ -2250,7 +2259,9 @@ function Pipeline_modal_view() {
         country: editFormData.country.trim(),
         latitude: editFormData.latitude,
         longitude: editFormData.longitude,
-        ...(userRole === "Admin" ? { assignTo: editFormData.assignTo } : {}),
+        ...(userRole === "Admin" || isTeamManager() ? { assignTo: editFormData.assignTo } : {}),
+        // Only the Admin attaches/changes the deal's manager.
+        ...(userRole === "Admin" ? { manager: editFormData.manager || "" } : {}),
         customFields: JSON.stringify(
           (editFormData.customFields || []).map((f) => ({
             cardTitle: f.cardTitle,
@@ -3118,6 +3129,11 @@ function Pipeline_modal_view() {
                           ? `${deal.assignedTo.firstName || ""} ${deal.assignedTo.lastName || ""}`.trim()
                           : "Unassigned"}
                       </span>
+                      {deal.manager?.firstName && (
+                        <span className="text-xs text-slate-500 block truncate">
+                          Manager: {`${deal.manager.firstName} ${deal.manager.lastName || ""}`.trim()}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3782,7 +3798,7 @@ function Pipeline_modal_view() {
                                   ? new Date(event.timestamp).toLocaleString()
                                   : "Recently"}
                                 {event.performedBy?.name
-                                  ? ` • by ${event.performedBy.name}`
+                                  ? ` • by ${personLabel(event.performedBy)}`
                                   : ""}
                               </p>
                             </div>
@@ -3927,7 +3943,7 @@ function Pipeline_modal_view() {
                                   </div>
                                 </div>
                               )}
-                              {userRole === "Admin" && (
+                              {(userRole === "Admin" || isTeamManager()) && (
                                 <div className="flex items-center text-slate-700">
                                   <UserCheck
                                     size={18}
@@ -4674,8 +4690,8 @@ function Pipeline_modal_view() {
                           </div>
                         </div>
 
-                        {/* Section 4: Management (if Admin) */}
-                        {userRole === "Admin" && (
+                        {/* Section 4: Management (Admin, or a team manager — their team only) */}
+                        {(userRole === "Admin" || isTeamManager()) && (
                           <div className="space-y-4 p-5 border border-slate-200 rounded-xl bg-white shadow-sm">
                             <h3 className="text-base font-semibold text-amber-600 border-b border-slate-100 pb-2">
                               Management
@@ -4684,20 +4700,54 @@ function Pipeline_modal_view() {
                               <label className="block text-sm font-medium text-slate-700 mb-1">
                                 Assign To
                               </label>
-                              <select
-                                name="assignTo"
-                                value={editFormData.assignTo}
-                                onChange={handleEditChange}
-                                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition"
-                              >
-                                <option value="">Select User</option>
-                                {salesUsers.map((u) => (
-                                  <option key={u._id} value={u._id}>
-                                    {u.firstName} {u.lastName}
-                                  </option>
-                                ))}
-                              </select>
+                              {/* A manager the Admin attached to just this deal (the sales
+                                  person isn't in their team) can't reassign it. */}
+                              {isTeamManager() && editFormData.assignTo &&
+                              !salesUsers.some((u) => String(u._id) === String(editFormData.assignTo)) ? (
+                                <p className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-slate-50 text-slate-600">
+                                  {deal.assignedTo
+                                    ? `${deal.assignedTo.firstName || ""} ${deal.assignedTo.lastName || ""}`.trim()
+                                    : "—"}
+                                  <span className="text-xs text-slate-400"> · only the Admin can reassign this deal</span>
+                                </p>
+                              ) : (
+                                <select
+                                  name="assignTo"
+                                  value={editFormData.assignTo}
+                                  onChange={handleEditChange}
+                                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition"
+                                >
+                                  <option value="">Select User</option>
+                                  {salesUsers.map((u) => (
+                                    <option key={u._id} value={u._id}>
+                                      {u.firstName} {u.lastName}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
                             </div>
+                            {userRole === "Admin" && (
+                              <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                  Manager (optional)
+                                </label>
+                                <select
+                                  name="manager"
+                                  value={editFormData.manager || ""}
+                                  onChange={handleEditChange}
+                                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition"
+                                >
+                                  <option value="">No manager</option>
+                                  {teamManagers.map((m) => (
+                                    <option key={m._id} value={m._id}>{managerOptionLabel(m)}</option>
+                                  ))}
+                                </select>
+                                <ManagerReplaceWarning current={deal.manager} selectedId={editFormData.manager} kind="deal" />
+                                <p className="text-xs text-slate-500 mt-1">
+                                  This manager can see and work on this deal only — not the sales person&apos;s other deals.
+                                </p>
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -5220,7 +5270,7 @@ function Pipeline_modal_view() {
                               </h3>
                               <p className="text-base text-slate-600 mt-1">
                                 {event.performedBy?.name
-                                  ? `${event.performedBy.name} — `
+                                  ? `${personLabel(event.performedBy)} — `
                                   : ""}
                                 {event.timestamp
                                   ? new Date(event.timestamp).toLocaleString(

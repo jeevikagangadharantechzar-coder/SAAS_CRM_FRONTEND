@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import { isSalesLike, hasRolePermission } from "../../utils/roles";
+import { isSalesLike, hasRolePermission, isTeamManager } from "../../utils/roles";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { MoreVertical, Edit, Trash2, Eye, Plus, Trophy, Calendar, Clock, AlertCircle, Bell, X, Ban, Upload, Download, FileSpreadsheet, MessageSquarePlus, ChevronLeft, ChevronRight, Flag, Target, Filter, ChevronDown, TrendingUp } from "lucide-react";
@@ -290,7 +290,9 @@ function AllDealsComponent() {
     setUserRole(role);
   }, [setIsOpen, setSteps]);
 
-  const canViewAllDeals = hasRolePermission("deals_view_all");
+  // Team managers see their team's deals, so they get the same Assignee
+  // column + filter as "View All Deals" (listing only their team).
+  const canViewAllDeals = hasRolePermission("deals_view_all") || isTeamManager();
 
   useEffect(() => {
     initSocket();
@@ -707,7 +709,7 @@ function AllDealsComponent() {
     // Only the Admin's import uses the Assigned To column (a Sales-type
     // user's import is always assigned to themselves), so only ask the Admin.
     const filledCount = rows.filter((r) => String(r.assignedTo || "").trim()).length;
-    if (userRole === "Admin" && filledCount > 0) {
+    if ((userRole === "Admin" || isTeamManager()) && filledCount > 0) {
       setPendingDealImport({ rows, filledCount });
       return;
     }
@@ -748,6 +750,14 @@ function AllDealsComponent() {
   const fetchUsers = async () => {
     try {
       const token = localStorage.getItem("token");
+      // A team manager's assignee filter lists their own team (any role).
+      if (isTeamManager()) {
+        const res = await axios.get(`${API_URL}/users/my-team`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setUsers(res.data.users || []);
+        return;
+      }
       const res = await axios.get(`${API_URL}/users`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -1016,7 +1026,7 @@ function AllDealsComponent() {
               <Plus className="w-4 h-4" /> Create Deal
             </button>
           )}
-          {(userRole === "Admin" || isSalesLike(userRole)) && (
+          {(userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) && (
             <>
               <input
                 ref={importFileInputRef}
@@ -1559,6 +1569,15 @@ function AllDealsComponent() {
                         {deal.assignedTo
                           ? `${deal.assignedTo.firstName} ${deal.assignedTo.lastName}`
                           : "-"}
+                        {/* Team manager the Admin attached to just this deal */}
+                        {deal.manager?.firstName && (
+                          <span
+                            className="mt-1 flex w-fit items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-medium text-indigo-700"
+                            title="Manager attached to this deal"
+                          >
+                            Manager: {`${deal.manager.firstName} ${deal.manager.lastName || ""}`.trim()}
+                          </span>
+                        )}
                       </td>
                     )}
                     <td className="px-6 py-4">{formatDate(deal.createdAt)}</td>
@@ -1745,7 +1764,8 @@ function AllDealsComponent() {
               const activeIsWon = activeDeal?.stage === "Closed Won";
               // "View All Deals" is read-only for deals the user isn't assigned to.
               const isOwnDeal = !activeDeal?.assignedTo || (activeDeal.assignedTo._id || activeDeal.assignedTo) === currentUserId;
-              const editDisabled = activeIsTerminal || (userRole !== "Admin" && !isOwnDeal);
+              // Team managers can edit their team's deals (the list only shows those).
+              const editDisabled = activeIsTerminal || (userRole !== "Admin" && !isTeamManager() && !isOwnDeal);
               return (
                 <>
                   <button

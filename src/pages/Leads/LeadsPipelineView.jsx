@@ -4,6 +4,7 @@ import { DndProvider, useDrag, useDrop } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { isTeamManager } from "../../utils/roles";
 import { Loader2, MoreVertical, Edit, Calendar, Ban, Handshake, Flag, Target, MessageSquarePlus, Eye, Trash2 } from "lucide-react";
 
 const ItemTypes = {
@@ -234,8 +235,8 @@ export default function LeadsPipelineView({
     }
 
     if (toStage === "Rejected") {
-      if (userRole !== "Admin") {
-        toast.error("Only Admins can reject leads.");
+      if (userRole !== "Admin" && !isTeamManager()) {
+        toast.error("Only Admins and team managers can reject leads.");
         fetchPipelineLeads();
         return;
       }

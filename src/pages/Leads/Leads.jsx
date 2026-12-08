@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { isSalesLike, hasRolePermission } from "../../utils/roles";
+import { isSalesLike, hasRolePermission, isTeamManager, personLabel } from "../../utils/roles";
+import useTeamManagers, { managerOptionLabel } from "../../hooks/useTeamManagers";
 import ReactDOM from "react-dom";
 import { useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -35,6 +36,7 @@ import {
   Target,
   BarChart,
   Users,
+  AlertTriangle,
   Columns3
 } from "lucide-react";
 
@@ -338,6 +340,14 @@ function LeadTableComponent() {
 
   const [userRole, setUserRole] = useState("");
   const [currentUserId, setCurrentUserId] = useState("");
+  // Admin bulk "Set Manager" — attach one team manager to the selected leads
+  // ("" = remove the manager). They see those leads only.
+  const teamManagers = useTeamManagers(userRole === "Admin");
+  const [bulkManagerId, setBulkManagerId] = useState("__none__");
+  const [bulkSettingManager, setBulkSettingManager] = useState(false);
+  // { leads: [...], newName } while the "already has a manager" warning is open
+  const [managerReplaceConfirm, setManagerReplaceConfirm] = useState(null);
+  const managerFullName = (u) => `${u?.firstName || ""} ${u?.lastName || ""}`.trim();
   const [targetLinkedLeadIds, setTargetLinkedLeadIds] = useState(new Map());
 
   // Filters
@@ -461,7 +471,8 @@ const updateFilter = (key, value, setter) => {
     const fetchUsers = async () => {
       try {
         const token = localStorage.getItem("token");
-        const response = await axios.get(`${API_URL}/users`, {
+        // A team manager's assignee filter lists only their own team.
+        const response = await axios.get(`${API_URL}/users${isTeamManager() ? "/my-team" : ""}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setUsersList(response.data.users || []);
@@ -851,10 +862,10 @@ const updateFilter = (key, value, setter) => {
       return;
     }
 
-    // Only the Admin's import uses the Assign To column (a Sales-type user's
-    // import is always assigned to themselves), so only ask the Admin.
+    // Only the Admin's and a team manager's import use the Assign To column (a
+    // Sales-type user's import is always assigned to themselves), so only ask them.
     const filledCount = rows.filter((r) => String(r.assignTo || "").trim()).length;
-    if (userRole === "Admin" && filledCount > 0) {
+    if ((userRole === "Admin" || isTeamManager()) && filledCount > 0) {
       setPendingLeadImport({ rows, filledCount });
       return;
     }
@@ -1049,6 +1060,51 @@ const updateFilter = (key, value, setter) => {
     );
   };
 
+  // "Apply" — a lead can have only one manager, so if any selected lead
+  // already has a different one, show the in-app warning dialog first.
+  const handleBulkSetManager = () => {
+    if (!selectedLeadIds.length || bulkManagerId === "__none__") return;
+    const manager = bulkManagerId === "__remove__" ? null : bulkManagerId;
+    if (manager) {
+      const alreadyManaged = leads.filter(
+        (l) => selectedLeadIds.includes(l._id) && l.manager &&
+          String(l.manager._id || l.manager) !== String(manager)
+      );
+      if (alreadyManaged.length) {
+        setManagerReplaceConfirm({
+          leads: alreadyManaged,
+          newName: managerFullName(teamManagers.find((m) => m._id === manager)) || "the selected manager",
+        });
+        return;
+      }
+    }
+    applyBulkManager();
+  };
+
+  const applyBulkManager = async () => {
+    setManagerReplaceConfirm(null);
+    if (!selectedLeadIds.length || bulkManagerId === "__none__") return;
+    const manager = bulkManagerId === "__remove__" ? null : bulkManagerId;
+    setBulkSettingManager(true);
+    try {
+      const token = localStorage.getItem("token");
+      const { data } = await axios.post(
+        `${API_URL}/leads/bulk-manager`,
+        { ids: selectedLeadIds, manager },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const managerObj = manager ? teamManagers.find((m) => m._id === manager) || { _id: manager } : null;
+      setLeads((prev) => prev.map((l) => (selectedLeadIds.includes(l._id) ? { ...l, manager: managerObj } : l)));
+      toast.success(data?.message || "Manager updated");
+      setSelectedLeadIds([]);
+      setBulkManagerId("__none__");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to set manager");
+    } finally {
+      setBulkSettingManager(false);
+    }
+  };
+
   const handleBulkTrash = async () => {
     if (!selectedLeadIds.length) return;
     if (!window.confirm(`Are you sure you want to move ${selectedLeadIds.length} lead(s) to trash?`)) return;
@@ -1112,7 +1168,7 @@ const updateFilter = (key, value, setter) => {
       // The lead always keeps a "Converted" copy server-side. Admin sees every
       // conversion; a Sales user sees it too, but only for their own leads
       // (getAllLead already scopes non-Admins to leads assigned to them).
-      if (userRole === "Admin" || isSalesLike(userRole)) {
+      if (userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) {
         setLeads((prev) => prev.map((l) => (l._id === selectedLead._id ? { ...l, status: "Converted" } : l)));
       } else {
         setLeads((prev) => prev.filter((l) => l._id !== selectedLead._id));
@@ -1436,6 +1492,16 @@ const updateFilter = (key, value, setter) => {
             {lead.assignTo && typeof lead.assignTo === "object"
               ? `${lead.assignTo.firstName || ""} ${lead.assignTo.lastName || ""}`.trim() || "-"
               : "-"}
+            {/* Team manager the Admin attached to just this lead */}
+            {lead.manager?.firstName && (userRole === "Admin" || isTeamManager()) && (
+              <span
+                className="mt-1 flex w-fit items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-medium text-indigo-700"
+                title="Manager attached to this lead"
+              >
+                <Users className="h-3 w-3" />
+                Manager: {`${lead.manager.firstName} ${lead.manager.lastName || ""}`.trim()}
+              </span>
+            )}
           </td>
         );
 
@@ -1620,7 +1686,7 @@ const updateFilter = (key, value, setter) => {
             </button>
           </div>
 
-          {(userRole === "Admin" || isSalesLike(userRole)) && (
+          {(userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) && (
             <>
               <input
                 ref={importFileInputRef}
@@ -1716,7 +1782,7 @@ const updateFilter = (key, value, setter) => {
               />
             </div>
 
-            {userRole === "Admin" && (
+            {(userRole === "Admin" || isTeamManager()) && (
               <div>
                 <select
                   value={assigneeFilter}
@@ -1885,7 +1951,7 @@ const updateFilter = (key, value, setter) => {
             endDate: dateFilterTo
           }}
           onRejectClick={handleRejectClick}
-          onTrashClick={handleTrashClick}
+          onTrashClick={isTeamManager() ? undefined : handleTrashClick}
           onConvertClick={openConvertModal}
           onEditClick={handleEdit}
           onLinkedWorkClick={(data) => {
@@ -1906,7 +1972,7 @@ const updateFilter = (key, value, setter) => {
         />
       ) : (
         <div className="tour-lead-table">
-          {selectedLeadIds.length > 0 && (
+          {selectedLeadIds.length > 0 && !isTeamManager() && (
             <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-4 py-2 mb-3">
               <span className="text-sm font-medium text-blue-700">
                 {selectedLeadIds.length} lead{selectedLeadIds.length === 1 ? "" : "s"} selected
@@ -1918,6 +1984,29 @@ const updateFilter = (key, value, setter) => {
                 >
                   Clear
                 </button>
+                {userRole === "Admin" && (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={bulkManagerId}
+                      onChange={(e) => setBulkManagerId(e.target.value)}
+                      className="border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white"
+                      title="Attach a team manager to the selected leads (they see these leads only)"
+                    >
+                      <option value="__none__">Set Manager…</option>
+                      {teamManagers.map((m) => (
+                        <option key={m._id} value={m._id}>{managerOptionLabel(m)}</option>
+                      ))}
+                      <option value="__remove__">— Remove manager —</option>
+                    </select>
+                    <button
+                      onClick={handleBulkSetManager}
+                      disabled={bulkSettingManager || bulkManagerId === "__none__"}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-md text-sm font-medium disabled:opacity-60"
+                    >
+                      {bulkSettingManager ? "Saving..." : "Apply"}
+                    </button>
+                  </div>
+                )}
                 <button
                   onClick={handleBulkTrash}
                   disabled={bulkTrashing}
@@ -2147,15 +2236,18 @@ const updateFilter = (key, value, setter) => {
                               </button>
                             )}
 
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleTrashClick(lead);
-                              }}
-                              className="flex items-center w-full px-3 py-2 text-sm whitespace-nowrap text-red-600 hover:bg-gray-100"
-                            >
-                              <Trash2 className="w-4 h-4 mr-2" /> Move to Trash
-                            </button>
+                            {/* Team managers supervise but never delete/trash */}
+                            {!isTeamManager() && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleTrashClick(lead);
+                                }}
+                                className="flex items-center w-full px-3 py-2 text-sm whitespace-nowrap text-red-600 hover:bg-gray-100"
+                              >
+                                <Trash2 className="w-4 h-4 mr-2" /> Move to Trash
+                              </button>
+                            )}
                           </div>,
                           document.body
                         )}
@@ -2541,6 +2633,50 @@ const updateFilter = (key, value, setter) => {
         </DialogContent>
       </Dialog>
 
+      {/* Bulk "Set Manager" — some selected leads already have a manager */}
+      <Dialog open={!!managerReplaceConfirm} onOpenChange={(o) => { if (!o) setManagerReplaceConfirm(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-700">
+              <AlertTriangle className="w-5 h-5" /> Lead already has a manager
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-gray-700">
+            You can assign only one manager for a lead.{" "}
+            <strong>{managerReplaceConfirm?.leads.length}</strong> of the selected lead
+            {managerReplaceConfirm?.leads.length === 1 ? "" : "s"} already{" "}
+            {managerReplaceConfirm?.leads.length === 1 ? "has" : "have"} a manager:
+          </p>
+          <ul className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-amber-100 bg-amber-50 divide-y divide-amber-100">
+            {(managerReplaceConfirm?.leads || []).map((l) => (
+              <li key={l._id} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
+                <span className="truncate text-gray-800">{l.leadName}</span>
+                <span className="shrink-0 text-xs text-amber-800">{managerFullName(l.manager) || "a manager"}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm text-gray-700">
+            Replace {managerReplaceConfirm?.leads.length === 1 ? "it" : "them"} with{" "}
+            <strong>{managerReplaceConfirm?.newName}</strong>?
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              onClick={() => setManagerReplaceConfirm(null)}
+              className="px-4 py-2 rounded-lg border text-gray-700 hover:bg-gray-100 text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={applyBulkManager}
+              disabled={bulkSettingManager}
+              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium disabled:opacity-60"
+            >
+              Replace manager
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Follow-up History Modal */}
       <Dialog open={historyModalOpen} onOpenChange={setHistoryModalOpen}>
         <DialogContent className="max-w-lg">
@@ -2567,6 +2703,9 @@ const updateFilter = (key, value, setter) => {
                     <p className="text-sm text-gray-800 whitespace-pre-wrap">{n.note}</p>
                     {n.audioPath && <FollowUpAudioPlayer audioPath={n.audioPath} />}
                     <p className="text-xs text-gray-400 mt-2">
+                      {personLabel(n.createdBy) && (
+                        <span className="text-gray-500 font-medium">{personLabel(n.createdBy)} · </span>
+                      )}
                       {new Date(n.createdAt).toLocaleDateString("en-US", {
                         month: "short",
                         day: "numeric",

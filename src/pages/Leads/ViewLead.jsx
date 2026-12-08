@@ -28,6 +28,9 @@ import LinkedTasksTargetsTab from "../../components/LinkedTasksTargetsTab";
 import MeetingModal from "../meetings/MeetingModal.jsx";
 import useMeetings from "../meetings/useMeetings.js";
 import { GoogleConnectBanner } from "../meetings/Meetings.jsx";
+import { isTeamManager, personLabel } from "../../utils/roles";
+import useTeamManagers, { managerOptionLabel } from "../../hooks/useTeamManagers";
+import ManagerReplaceWarning from "../../components/ManagerReplaceWarning";
 
 const countryNames = getNames();
 
@@ -583,6 +586,8 @@ const ViewLead = () => {
     catch { return ""; }
   })();
   const isAdmin = userRole === "Admin";
+  // Admin only: team managers for the lead's optional "Manager" field.
+  const teamManagers = useTeamManagers(isAdmin);
   // Same source/shape as sidebar.jsx's userPermissions — the sidebar already
   // hides nav items a role isn't granted, but a Sales user could still reach
   // Meetings/Proposal/Invoice/Email by opening a lead directly unless the
@@ -1033,8 +1038,13 @@ const ViewLead = () => {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    axios.get(`${API_URL}/users/sales`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => setSalesUsers(r.data.salesUsers || r.data.users || r.data || []))
+    // A team manager reassigns only within their own (active) team.
+    const manager = isTeamManager();
+    axios.get(`${API_URL}/users/${manager ? "my-team" : "sales"}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => {
+        const list = r.data.salesUsers || r.data.users || r.data || [];
+        setSalesUsers(manager ? list.filter((u) => u.status !== "Inactive") : list);
+      })
       .catch(() => {});
   }, []);
 
@@ -1056,6 +1066,7 @@ const ViewLead = () => {
       latitude: lead.latitude || "",
       longitude: lead.longitude || "",
       assignTo: lead.assignTo?._id || "",
+      manager: lead.manager?._id || lead.manager || "",
       source: lead.source || "",
       industry: lead.industry || "",
       status: lead.status || "Cold",
@@ -1376,6 +1387,8 @@ const ViewLead = () => {
         latitude: editFormData.latitude,
         longitude: editFormData.longitude,
         assignTo: editFormData.assignTo,
+        // Only the Admin attaches/changes the lead's manager.
+        ...(isAdmin && { manager: editFormData.manager || "" }),
         source: editFormData.source,
         industry: editFormData.industry,
         status: editFormData.status,
@@ -1818,7 +1831,8 @@ const ViewLead = () => {
 
   const isTerminal = lead.status === "Rejected" || lead.status === "Converted";
   const canConvert = !isTerminal;
-  const canReject = userRole === "Admin" && !isTerminal;
+  // Admin, or a team manager on their team's lead (the page only opens for those).
+  const canReject = (userRole === "Admin" || isTeamManager()) && !isTerminal;
 
   return (
     <div
@@ -2075,6 +2089,10 @@ const ViewLead = () => {
                           {lead.assignTo && userRole !== "Sales" && (
                             <InfoRow icon={<User size={18}/>}   label="Assigned To"
                               value={`${lead.assignTo.firstName} ${lead.assignTo.lastName} (${lead.assignTo.email})`} />
+                          )}
+                          {lead.manager?.firstName && userRole !== "Sales" && (
+                            <InfoRow icon={<User size={18}/>}   label="Manager"
+                              value={`${lead.manager.firstName} ${lead.manager.lastName || ""}`.trim()} />
                           )}
                         </div>
                       </div>
@@ -2484,18 +2502,48 @@ const ViewLead = () => {
                         {userRole !== "Sales" && (
                           <div className="md:col-span-2">
                             <label className="block text-sm font-medium text-slate-700 mb-1">Assigned To</label>
+                            {/* A manager the Admin attached to just this lead (the sales
+                                person isn't in their team) can't reassign it. */}
+                            {isTeamManager() && editFormData.assignTo &&
+                            !salesUsers.some((u) => String(u._id) === String(editFormData.assignTo)) ? (
+                              <p className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-slate-50 text-slate-600">
+                                {lead.assignTo ? `${lead.assignTo.firstName} ${lead.assignTo.lastName}` : "—"}
+                                <span className="text-xs text-slate-400"> · only the Admin can reassign this lead</span>
+                              </p>
+                            ) : (
+                              <select
+                                name="assignTo"
+                                value={editFormData.assignTo}
+                                onChange={handleEditChange}
+                                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition"
+                              >
+                                {salesUsers.map((u) => (
+                                  <option key={u._id} value={u._id}>
+                                    {u.firstName} {u.lastName}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                        )}
+                        {isAdmin && (
+                          <div className="md:col-span-2">
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Manager (optional)</label>
                             <select
-                              name="assignTo"
-                              value={editFormData.assignTo}
+                              name="manager"
+                              value={editFormData.manager || ""}
                               onChange={handleEditChange}
                               className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition"
                             >
-                              {salesUsers.map((u) => (
-                                <option key={u._id} value={u._id}>
-                                  {u.firstName} {u.lastName}
-                                </option>
+                              <option value="">No manager</option>
+                              {teamManagers.map((m) => (
+                                <option key={m._id} value={m._id}>{managerOptionLabel(m)}</option>
                               ))}
                             </select>
+                            <ManagerReplaceWarning current={lead.manager} selectedId={editFormData.manager} kind="lead" />
+                            <p className="text-xs text-slate-500 mt-1">
+                              This manager can see and work on this lead only — not the sales person&apos;s other leads.
+                            </p>
                           </div>
                         )}
                       </div>
@@ -2913,7 +2961,7 @@ const ViewLead = () => {
                             <div className="ml-4">
                               <h3 className="text-sm font-medium text-slate-900">{event.description}</h3>
                               <p className="text-sm text-slate-500 mt-1">
-                                {event.performedBy?.name ? `${event.performedBy.name} — ` : ""}
+                                {event.performedBy?.name ? `${personLabel(event.performedBy)} — ` : ""}
                                 {event.timestamp
                                   ? new Date(event.timestamp).toLocaleString("en-US", {
                                       month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
@@ -3381,6 +3429,9 @@ const ViewLead = () => {
                             </div>
                             {n.audioPath && <FollowUpAudioPlayer audioPath={n.audioPath} />}
                             <p className="text-xs text-slate-400 mt-1.5">
+                              {personLabel(n.createdBy) && (
+                                <span className="text-slate-500 font-medium">{personLabel(n.createdBy)} · </span>
+                              )}
                               {new Date(n.createdAt).toLocaleDateString("en-US", {
                                 month: "short", day: "numeric", year: "numeric",
                               })}{" at "}

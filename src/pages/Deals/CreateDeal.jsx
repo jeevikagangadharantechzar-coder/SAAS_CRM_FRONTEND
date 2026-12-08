@@ -31,6 +31,9 @@ import "react-toastify/dist/ReactToastify.css";
 
 import useLostDealModal from "../LostDealModal/LossDeal";
 import ReassignmentModal from "../components/ReassignmentModal";
+import { isTeamManager } from "../../utils/roles";
+import useTeamManagers, { managerOptionLabel } from "../../hooks/useTeamManagers";
+import ManagerReplaceWarning from "../../components/ManagerReplaceWarning";
 import DealProductsSection from "./DealProductsSection";
 import { validateForm, requiredFields, requiredString } from "../../utils/formValidation";
 
@@ -216,6 +219,7 @@ export default function CreateDeal() {
     preferredCurrencyValue: "",
     stage: "Qualification",
     assignTo: "",
+    manager: "", // Admin only — team manager attached to just this deal
     notes: "",
     phoneNumber: "",
     email: "",
@@ -252,6 +256,8 @@ export default function CreateDeal() {
   const [existingImages, setExistingImages] = useState([]);
   const [userRole, setUserRole] = useState("");
   const [userId, setUserId] = useState("");
+  // Admin only: team managers for the deal's optional "Manager" field.
+  const teamManagers = useTeamManagers(userRole === "Admin");
   const [userCurrency, setUserCurrency] = useState("USD");
   const [convertedValue, setConvertedValue] = useState(null);
   const [isConverting, setIsConverting] = useState(false);
@@ -346,6 +352,7 @@ export default function CreateDeal() {
         currency: currency,
         stage: existingDeal.stage || "Qualification",
         assignTo: existingDeal.assignedTo?._id || "",
+        manager: existingDeal.manager?._id || existingDeal.manager || "",
         notes: existingDeal.notes || "",
         phoneNumber: existingDeal.phoneNumber || "",
         email: existingDeal.email || "",
@@ -422,10 +429,13 @@ export default function CreateDeal() {
     const fetchSalesUsers = async () => {
       try {
         const token = localStorage.getItem("token");
-        const response = await axios.get(`${API_URL}/users/sales`, {
+        // A team manager assigns only within their own (active) team.
+        const manager = isTeamManager();
+        const response = await axios.get(`${API_URL}/users/${manager ? "my-team" : "sales"}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        setSalesUsers(response.data.users || []);
+        const list = response.data.users || [];
+        setSalesUsers(manager ? list.filter((u) => u.status !== "Inactive") : list);
       } catch {
         // silently ignore
       }
@@ -768,8 +778,9 @@ export default function CreateDeal() {
         }
       });
 
-      // Only Admin sees the Assign To field — anyone else owns the deal they create
-      if (!isEditMode && userRole !== "Admin" && !formDataToSubmit.assignTo) {
+      // Only Admin / team managers see the Assign To field — anyone else owns
+      // the deal they create (a manager must pick a team member; the backend says so).
+      if (!isEditMode && userRole !== "Admin" && !isTeamManager() && !formDataToSubmit.assignTo) {
         data.set("assignTo", userId);
       }
 
@@ -1052,7 +1063,7 @@ export default function CreateDeal() {
 
   const handleBackClick = () => navigate(-1);
 
-  const showAssignToField = userRole === "Admin";
+  const showAssignToField = userRole === "Admin" || isTeamManager();
 
   /* ── Dynamic custom fields (per card) ─────────────────────── */
   const toggleDraftCard = (cardTitle) => {
@@ -1862,20 +1873,55 @@ export default function CreateDeal() {
                   <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
                     <UserCheck size={16} /> Assign To
                   </label>
-                  <select
-                    name="assignTo"
-                    value={formData.assignTo}
-                    onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition h-11"
-                  >
-                    <option value="">Select User</option>
-                    {salesUsers.map((u) => (
-                      <option key={u._id} value={u._id}>
-                        {u.firstName} {u.lastName}
-                      </option>
-                    ))}
-                  </select>
+                  {/* A manager the Admin attached to just this deal (the sales
+                      person isn't in their team) can't reassign it. */}
+                  {isEditMode && isTeamManager() && formData.assignTo &&
+                  !salesUsers.some((u) => String(u._id) === String(formData.assignTo)) ? (
+                    <p className="w-full border rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-600 h-11 flex items-center">
+                      {existingDeal?.assignedTo?.firstName
+                        ? `${existingDeal.assignedTo.firstName} ${existingDeal.assignedTo.lastName || ""}`
+                        : "—"}
+                      <span className="text-xs text-gray-400 ml-1">· only the Admin can reassign</span>
+                    </p>
+                  ) : (
+                    <select
+                      name="assignTo"
+                      value={formData.assignTo}
+                      onChange={handleChange}
+                      className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition h-11"
+                    >
+                      <option value="">Select User</option>
+                      {salesUsers.map((u) => (
+                        <option key={u._id} value={u._id}>
+                          {u.firstName} {u.lastName}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
+
+                {userRole === "Admin" && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                      <UserCheck size={16} /> Manager (optional)
+                    </label>
+                    <select
+                      name="manager"
+                      value={formData.manager || ""}
+                      onChange={handleChange}
+                      className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-400 outline-none transition h-11"
+                    >
+                      <option value="">No manager</option>
+                      {teamManagers.map((m) => (
+                        <option key={m._id} value={m._id}>{managerOptionLabel(m)}</option>
+                      ))}
+                    </select>
+                    {isEditMode && (
+                      <ManagerReplaceWarning current={existingDeal?.manager} selectedId={formData.manager} kind="deal" />
+                    )}
+                    <p className="text-xs text-gray-500 mt-1">Sees and works on this deal only.</p>
+                  </div>
+                )}
 
                 {renderCommittedCustomFields("Management")}
               </div>

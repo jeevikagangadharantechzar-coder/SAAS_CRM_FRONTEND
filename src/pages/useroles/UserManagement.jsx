@@ -6,6 +6,8 @@ import CreateRoleModal from "./CreateRoleModal";
 import EditUserModal from "./EditUserModal";
 import EditRoleModal from "./EditRoleModal";
 import DeleteModal from "./DeleteModal";
+import { isManagerRole } from "./teamRoles";
+import TeamMembersBadge from "./TeamMembersBadge";
 import axios from "axios";
 import toast, { Toaster } from "react-hot-toast";
 import { useSelector } from "react-redux";
@@ -232,6 +234,27 @@ function UserManagementInner() {
   const indexOfFirstUser = indexOfLastUser - itemsPerPage;
   const currentUsers = filteredUsers.slice(indexOfFirstUser, indexOfLastUser);
 
+  // Team info for the "Manager" column: who each user reports to, and who is
+  // in each manager's team (shown on hover / click of the badge).
+  const usersById = new Map(users.map((u) => [String(u._id), u]));
+  const teamMembersByManager = users.reduce((acc, u) => {
+    const managerId = u.reportsTo?._id || u.reportsTo;
+    if (managerId) (acc[String(managerId)] ||= []).push(u);
+    return acc;
+  }, {});
+  const renderManagerCell = (user) => {
+    if (isManagerRole(user.role)) {
+      return <TeamMembersBadge members={teamMembersByManager[String(user._id)] || []} />;
+    }
+    const manager = usersById.get(String(user.reportsTo?._id || user.reportsTo || ""));
+    if (!manager) return <span className="text-sm text-gray-400">-</span>;
+    return (
+      <span className="text-sm text-gray-700">
+        {`${manager.firstName || ""} ${manager.lastName || ""}`.trim() || manager.email}
+      </span>
+    );
+  };
+
   // ── Pagination — roles ──────────────────────────────────────────────────────
   const totalPagesRoles = Math.ceil(filteredRoles.length / itemsPerPage) || 1;
   
@@ -457,6 +480,7 @@ function UserManagementInner() {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Manager</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                       <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                     </tr>
@@ -494,6 +518,7 @@ function UserManagementInner() {
                               <span className="text-sm text-gray-700">{user.role?.name || "No role"}</span>
                             </div>
                           </td>
+                          <td className="px-6 py-4">{renderManagerCell(user)}</td>
                           <td className="px-6 py-4">
                             {user.status === "Active" ? (
                               <div className="inline-flex items-center gap-1 px-2 py-1 bg-green-50 text-green-700 rounded text-xs font-medium">
@@ -527,7 +552,7 @@ function UserManagementInner() {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="6" className="px-6 py-12 text-center">
+                        <td colSpan="7" className="px-6 py-12 text-center">
                           <div className="flex flex-col items-center justify-center">
                             <Users size={40} className="text-gray-300 mb-3" />
                             <h3 className="text-slate-700 mb-1">No users found</h3>
@@ -648,6 +673,11 @@ function UserManagementInner() {
                               <div className="flex items-center gap-3">
                                 <div className="p-2 bg-gray-100 rounded-md">{getRoleIcon(role.name)}</div>
                                 <div className="font-medium text-gray-900">{role.name}</div>
+                                {isManagerRole(role) && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded text-xs font-medium">
+                                    <Users size={12} />Team Manager
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="px-6 py-4">

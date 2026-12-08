@@ -28,6 +28,7 @@ import { Calendar } from "lucide-react";
 import { AddWidgetModal } from "./AddWidgetModal";
 import { CustomListWidget } from "./CustomListWidget";
 import { NoteWidget } from "./NoteWidget";
+import ManagerTeamCard from "./ManagerTeamCard";
 
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -1103,6 +1104,9 @@ const AdminDashboard = () => {
           {error}
         </div>
       )}
+
+      {/* Team managers only: their team + leads/deals attached from outside it */}
+      <ManagerTeamCard />
 
       {/* Summary Cards */}
       {isWidgetVisible("summary") && (

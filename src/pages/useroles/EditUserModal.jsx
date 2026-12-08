@@ -10,6 +10,7 @@ import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "react-phone-number-input/style.css";
 import { X } from "lucide-react";
+import ReportsToSelect from "./ReportsToSelect";
 import { validateForm, showValidationToast, requiredFields, requiredString } from "../../utils/formValidation";
 
 const editUserRequiredSchema = requiredFields({
@@ -67,6 +68,7 @@ export default function EditUserModal({ user, roles, users = [], onClose, onUser
     address: "",
     role: "",
     status: "Active",
+    reportsTo: "",
     profileImage: null,
   });
   const [previewUrl, setPreviewUrl] = useState(DEFAULT_AVATAR);
@@ -94,6 +96,7 @@ export default function EditUserModal({ user, roles, users = [], onClose, onUser
         address: user.address || "",
         role: user.role?._id || "",
         status: user.status || "Active",
+        reportsTo: user.reportsTo?._id || user.reportsTo || "",
         profileImage: null,
       });
 
@@ -280,6 +283,7 @@ export default function EditUserModal({ user, roles, users = [], onClose, onUser
     try {
       const payload = new FormData();
       Object.entries(formData).forEach(([key, value]) => {
+        if (key === "reportsTo") return; // always sent below so "No manager" can clear it
         if (value !== null && value !== undefined && value !== "") {
           if (key === "mobileNumber") {
             payload.append(key, "+" + value);
@@ -288,6 +292,8 @@ export default function EditUserModal({ user, roles, users = [], onClose, onUser
           }
         }
       });
+
+      payload.append("reportsTo", formData.reportsTo || "");
 
       const token = localStorage.getItem("token");
       const response = await axios.put(
@@ -659,6 +665,15 @@ export default function EditUserModal({ user, roles, users = [], onClose, onUser
               <option value="Inactive">Inactive</option>
             </select>
           </div>
+
+          {/* Reports to (Manager) */}
+          <ReportsToSelect
+            value={formData.reportsTo}
+            onChange={handleChange}
+            role={roles.find((r) => r._id === formData.role)}
+            users={users}
+            currentUserId={user?._id}
+          />
 
           {/* Action Buttons */}
           <div className="flex justify-end gap-3 border-t pt-4 sm:col-span-2">

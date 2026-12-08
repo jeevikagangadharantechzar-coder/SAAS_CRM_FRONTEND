@@ -28,6 +28,9 @@ import "react-phone-input-2/lib/style.css";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import ReassignmentModal from "../components/ReassignmentModal";
+import { isTeamManager } from "../../utils/roles";
+import useTeamManagers, { managerOptionLabel } from "../../hooks/useTeamManagers";
+import ManagerReplaceWarning from "../../components/ManagerReplaceWarning";
 import LeadLossModal from "./LeadLossModal";
 import { validateForm, requiredFields, requiredString } from "../../utils/formValidation";
 
@@ -101,6 +104,7 @@ export default function CreateLeads() {
     requirement: "",
     status: "New",
     assignTo: "",
+    manager: "", // Admin only — team manager attached to just this lead
     address: "",
     city: "",
     state: "",
@@ -118,6 +122,8 @@ export default function CreateLeads() {
 
   const [errors, setErrors] = useState({});
   const [salesUsers, setSalesUsers] = useState([]);
+  // Admin only: team managers for the optional "Manager" field.
+  const teamManagers = useTeamManagers(userRole === "Admin");
   const [countries] = useState(getNames());
   const [existingAttachments, setExistingAttachments] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
@@ -136,6 +142,8 @@ export default function CreateLeads() {
   const nextCustomFieldId = () => `cf-${Date.now()}-${customFieldIdRef.current++}`;
 
   const [originalAssignTo, setOriginalAssignTo] = useState(null);
+  // The lead's current manager when editing — warns before replacing it.
+  const [originalManager, setOriginalManager] = useState(null);
   const [reassignmentModalOpen, setReassignmentModalOpen] = useState(false);
   const [reassignmentCheckData, setReassignmentCheckData] = useState(null);
   const [pendingSubmitData, setPendingSubmitData] = useState(null);
@@ -150,8 +158,9 @@ export default function CreateLeads() {
       setUserRole(user.role?.name || "");
       setUserId(user._id || "");
       
-      // Only auto-assign for NEW leads (not edit mode) and if no assignee is selected
-      if (!leadId && user.role?.name !== "Admin" && !formData.assignTo && !isAutoAssigned) {
+      // Only auto-assign for NEW leads (not edit mode) and if no assignee is selected.
+      // Team managers have no leads of their own — they pick a team member.
+      if (!leadId && user.role?.name !== "Admin" && !isTeamManager(user.role) && !formData.assignTo && !isAutoAssigned) {
         setFormData(prev => ({ ...prev, assignTo: user._id }));
         setIsAutoAssigned(true);
         console.log("Auto-assigned to:", user._id);
@@ -164,13 +173,16 @@ export default function CreateLeads() {
     const fetchSalesUsers = async () => {
       try {
         const token = localStorage.getItem("token");
-        const response = await axios.get(`${API_URL}/users/sales`, {
+        // Team managers assign only within their own (active) team.
+        const manager = isTeamManager();
+        const response = await axios.get(`${API_URL}/users/${manager ? "my-team" : "sales"}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
         const salesData =
           response.data.salesUsers || response.data.users || response.data;
-        setSalesUsers(Array.isArray(salesData) ? salesData : []);
+        const list = Array.isArray(salesData) ? salesData : [];
+        setSalesUsers(manager ? list.filter((u) => u.status !== "Inactive") : list);
       } catch (error) {
         console.error("Error fetching sales users:", error);
       }
@@ -254,6 +266,7 @@ export default function CreateLeads() {
             requirement: leadData.requirement || "",
             status: leadData.status || "New",
             assignTo: leadData.assignTo?._id || "",
+            manager: leadData.manager?._id || leadData.manager || "",
             address: leadData.address || "",
             city: leadData.city || "",
             state: leadData.state || "",
@@ -278,6 +291,7 @@ export default function CreateLeads() {
             images: [],
           });
           setOriginalAssignTo(leadData.assignTo?._id || null);
+          setOriginalManager(leadData.manager || null);
           setCustomFields(
             (leadData.customFields || []).map((f) => ({
               id: nextCustomFieldId(),
@@ -1124,6 +1138,19 @@ export default function CreateLeads() {
               },
             ]
           : []),
+        // Admin can attach one team manager to just this lead — they see and
+        // work on this lead only, not the sales person's other leads.
+        ...(userRole === "Admin"
+          ? [
+              {
+                name: "manager",
+                label: "Manager (optional)",
+                icon: <UserCheck size={16} />,
+                type: "select",
+                options: teamManagers.map((m) => ({ label: managerOptionLabel(m), value: m._id })),
+              },
+            ]
+          : []),
         {
           name: "followUpDate",
           label: "Follow-up Date",
@@ -1342,6 +1369,9 @@ export default function CreateLeads() {
                     )
                   )}
                 </select>
+                {field.name === "manager" && (
+                  <ManagerReplaceWarning current={originalManager} selectedId={formData.manager} kind="lead" />
+                )}
                 {field.name === "industry" && isCustomIndustry && (
                   <input
                     type="text"

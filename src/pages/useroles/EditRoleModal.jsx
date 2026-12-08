@@ -10,6 +10,7 @@ import { toast } from "react-toastify";
 import { Check, X, UserPlus } from "react-feather";
 import { DEFAULT_PERMISSIONS } from "./permissionConfig";
 import PermissionsGrid from "./PermissionsGrid";
+import TeamManagerToggle from "./TeamManagerToggle";
 import { validateForm, requiredFields, requiredString } from "../../utils/formValidation";
 
 const roleRequiredSchema = requiredFields({
@@ -94,6 +95,12 @@ export default function EditRoleModal({ role, onClose, onRoleUpdated }) {
               required
             />
           </div>
+
+          <TeamManagerToggle
+            checked={!!roleData.permissions.team_manager}
+            onChange={() => handlePermissionChange("team_manager")}
+            roleName={role?.name || roleData.name}
+          />
 
           <PermissionsGrid
             permissions={roleData.permissions}

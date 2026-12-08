@@ -10,6 +10,7 @@ import {
 } from "../../components/ui/dialog";
 import toast, { Toaster } from "react-hot-toast";
 import { Eye, EyeOff, X } from "lucide-react";
+import ReportsToSelect from "./ReportsToSelect";
 import { validateForm, showValidationToast, requiredFields, requiredString } from "../../utils/formValidation";
 
 const userRequiredSchema = requiredFields({
@@ -32,7 +33,7 @@ export default function AddUserModal({ onUserCreated, disabled, users = [] }) {
   const [formData,           setFormData]           = useState({
     firstName: "", lastName: "", gender: "", dateOfBirth: "",
     mobileNumber: "", email: "", password: "", confirmPassword: "",
-    address: "", role: "", status: "Active", profileImage: null,
+    address: "", role: "", status: "Active", reportsTo: "", profileImage: null,
   });
   const [previewUrl,         setPreviewUrl]         = useState(null);
   const [roles,              setRoles]              = useState([]);
@@ -97,7 +98,7 @@ export default function AddUserModal({ onUserCreated, disabled, users = [] }) {
     setFormData({
       firstName: "", lastName: "", gender: "", dateOfBirth: "",
       mobileNumber: "", email: "", password: "", confirmPassword: "",
-      address: "", role: "", status: "Active", profileImage: null,
+      address: "", role: "", status: "Active", reportsTo: "", profileImage: null,
     });
     setPreviewUrl(getProfileImageUrl(null));
     setErrors({});
@@ -309,6 +310,7 @@ export default function AddUserModal({ onUserCreated, disabled, users = [] }) {
       payload.append("address",         formData.address);
       payload.append("role",            formData.role);
       payload.append("status",          formData.status);
+      payload.append("reportsTo",       formData.reportsTo || "");
       if (formData.profileImage) payload.append("profileImage", formData.profileImage);
 
       const token = localStorage.getItem("token");
@@ -740,6 +742,14 @@ export default function AddUserModal({ onUserCreated, disabled, users = [] }) {
                 <option value="Inactive">Inactive</option>
               </select>
             </div>
+
+            {/* Reports to (Manager) */}
+            <ReportsToSelect
+              value={formData.reportsTo}
+              onChange={handleChange}
+              role={roles.find((r) => r._id === formData.role)}
+              users={users}
+            />
 
             {/* Buttons */}
             <div className="flex justify-end gap-3 border-t pt-4 sm:col-span-2">

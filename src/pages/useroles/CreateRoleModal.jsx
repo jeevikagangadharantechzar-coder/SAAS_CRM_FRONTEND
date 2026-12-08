@@ -7,6 +7,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { Check, X, UserPlus } from "react-feather";
 import { DEFAULT_PERMISSIONS } from "./permissionConfig";
 import PermissionsGrid from "./PermissionsGrid";
+import TeamManagerToggle from "./TeamManagerToggle";
 import { validateForm, requiredFields, requiredString } from "../../utils/formValidation";
 
 const roleRequiredSchema = requiredFields({
@@ -21,8 +22,11 @@ export default function CreateRoleModal({ onRoleCreated }) {
     permissions: { ...DEFAULT_PERMISSIONS },
   });
 
-  // Check if all permissions are true
-  const allPermissionsSelected = Object.values(roleData.permissions).every(Boolean);
+  // Check if all permissions are true ("Team Manager" is a separate switch,
+  // never part of Select All)
+  const allPermissionsSelected = Object.entries(roleData.permissions)
+    .filter(([key]) => key !== "team_manager")
+    .every(([, value]) => Boolean(value));
 
   const handlePermissionChange = (permission) => {
     setRoleData(prev => ({
@@ -39,7 +43,7 @@ export default function CreateRoleModal({ onRoleCreated }) {
     const newValue = !allPermissionsSelected;
     const updatedPermissions = {};
     Object.keys(roleData.permissions).forEach(key => {
-      updatedPermissions[key] = newValue;
+      updatedPermissions[key] = key === "team_manager" ? !!roleData.permissions.team_manager : newValue;
     });
     setRoleData(prev => ({
       ...prev,
@@ -116,6 +120,12 @@ export default function CreateRoleModal({ onRoleCreated }) {
                 required
               />
             </div>
+
+            <TeamManagerToggle
+              checked={!!roleData.permissions.team_manager}
+              onChange={() => handlePermissionChange("team_manager")}
+              roleName={roleData.name}
+            />
 
             <PermissionsGrid
               permissions={roleData.permissions}
