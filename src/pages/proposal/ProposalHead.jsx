@@ -11,6 +11,7 @@ import "react-toastify/dist/ReactToastify.css";
 import "react-datepicker/dist/react-datepicker.css";
 import { List, LayoutGrid, Eye, Plus, Filter, ChevronDown, FileText, Calendar, X } from "lucide-react";
 import ProposalPipelineView from "./ProposalPipelineView";
+import ProposalPreviewModal from "./ProposalPreviewModal";
 
 import {
   Dialog,
@@ -139,6 +140,7 @@ const ProposalHeadContent = () => {
   const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [viewMode, setViewMode] = useState("list");
+  const [previewProposal, setPreviewProposal] = useState(null);
 
   const navigate = useNavigate();
   const dropdownRef = useRef(null);
@@ -627,12 +629,22 @@ const ProposalHeadContent = () => {
                       : new Date(proposal.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" })}
                   </td>
                   <td className="px-4 py-3 relative tour-actions">
-                    <button
-                      onClick={(e) => openDropdown(proposal._id, e)}
-                      className="p-1"
-                    >
-                      <BsThreeDotsVertical />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => setPreviewProposal(proposal)}
+                        className="p-1.5 rounded text-blue-600 hover:bg-blue-50"
+                        title="Preview"
+                        aria-label="Preview proposal"
+                      >
+                        <FaEye />
+                      </button>
+                      <button
+                        onClick={(e) => openDropdown(proposal._id, e)}
+                        className="p-1"
+                      >
+                        <BsThreeDotsVertical />
+                      </button>
+                    </div>
 
                     {openActionId === proposal._id &&
                       ReactDOM.createPortal(
@@ -837,6 +849,13 @@ const ProposalHeadContent = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ProposalPreviewModal
+        open={!!previewProposal}
+        title={previewProposal?.title}
+        content={previewProposal?.content}
+        onClose={() => setPreviewProposal(null)}
+      />
     </div>
   );
 };

@@ -20,6 +20,7 @@ export default function ThemeToggle({
   className = "",
   showTooltip = true,
   compact = false,
+  fullWidth = false, // segmented only: stretch to the container, buttons share the width
   buttonClassName, // fully replaces the icon button's classes, to keep a page's original design
 }) {
   const { theme, isDark, setTheme, toggleTheme } = useTheme();
@@ -29,7 +30,7 @@ export default function ThemeToggle({
       <div
         role="radiogroup"
         aria-label="Theme"
-        className={`${compact ? "flex w-full" : "inline-flex"} items-center gap-1 rounded-lg border border-line bg-surface-muted p-1 ${className}`}
+        className={`${compact || fullWidth ? "flex w-full" : "inline-flex"} items-center gap-1 rounded-lg border border-line bg-surface-muted p-1 ${className}`}
       >
         {OPTIONS.map((option) => {
           const { value, label, Icon } = option;
@@ -42,7 +43,9 @@ export default function ThemeToggle({
               aria-checked={active}
               onClick={() => setTheme(value)}
               className={`flex items-center justify-center rounded-md font-medium transition-colors ${
-                compact ? "flex-1 gap-1 px-1 py-1 text-xs" : "gap-1.5 px-3 py-1.5 text-sm"
+                compact
+                  ? "flex-1 gap-1 px-1 py-1 text-xs"
+                  : `gap-1.5 px-3 py-1.5 text-sm ${fullWidth ? "flex-1 min-w-0" : ""}`
               } ${
                 active
                   ? "bg-surface text-fg shadow-sm"

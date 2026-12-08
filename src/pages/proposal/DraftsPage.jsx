@@ -3,6 +3,8 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { Eye } from "lucide-react";
+import ProposalPreviewModal from "./ProposalPreviewModal";
 
 const DraftsPage = () => {
 
@@ -12,6 +14,7 @@ const DraftsPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [isUpdating, setIsUpdating] = useState({});
+  const [previewDraft, setPreviewDraft] = useState(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -140,7 +143,15 @@ const DraftsPage = () => {
                       ? new Date(draft.createdAt).toLocaleDateString()
                       : "--"}
                   </td>
-                  <td className="px-6 py-4 flex gap-2">
+                  <td className="px-6 py-4 flex items-center gap-2">
+                    <button
+                      onClick={() => setPreviewDraft(draft)}
+                      className="p-1.5 rounded-md text-blue-600 hover:bg-blue-50"
+                      title="Preview"
+                      aria-label="Preview draft"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
                     <button
                       onClick={() => handleEdit(draft._id)}
                       className="px-3 py-1 bg-indigo-600 text-white rounded-md text-sm hover:bg-indigo-700"
@@ -162,6 +173,12 @@ const DraftsPage = () => {
         </table>
       </div>
 
+      <ProposalPreviewModal
+        open={!!previewDraft}
+        title={previewDraft?.title}
+        content={previewDraft?.content}
+        onClose={() => setPreviewDraft(null)}
+      />
     </div>
   );
 };

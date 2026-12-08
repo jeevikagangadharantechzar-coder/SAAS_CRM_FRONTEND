@@ -4,6 +4,8 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import SuperEditor from "./SuperEditor";
+import { Eye } from "lucide-react";
+import ProposalPreviewModal from "./ProposalPreviewModal";
 
 const SendProposal = () => {
 
@@ -30,6 +32,7 @@ const SendProposal = () => {
   const [deals, setDeals] = useState([]);
   const [selectedDealId, setSelectedDealId] = useState(presetDealId || "");
   const [attachments, setAttachments] = useState([]);
+  const [showPreview, setShowPreview] = useState(false);
 
   // Synchronous ref to prevent double clicks before React state updates
   const isSubmittingRef = useRef(false);
@@ -276,7 +279,23 @@ const SendProposal = () => {
         >
           Back
         </button>
+        <button
+          type="button"
+          onClick={() => setShowPreview(true)}
+          className="ml-2 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-100"
+          title="Preview proposal"
+        >
+          <Eye className="w-4 h-4" />
+          Preview
+        </button>
       </div>
+
+      <ProposalPreviewModal
+        open={showPreview}
+        title={title}
+        content={editorContent}
+        onClose={() => setShowPreview(false)}
+      />
 
       {/* Form */}
       <div className="bg-white p-8 mt-10 shadow-md rounded-lg">
