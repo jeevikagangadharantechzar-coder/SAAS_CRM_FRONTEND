@@ -28,13 +28,15 @@ const getMonthOptions = (count = 36) => {
   return opts;
 };
 
+// Built from the numbers directly — toISOString() would shift to UTC and,
+// in IST, turn "2026-12-01" into "2026-11-30" (and the month end a day early).
 const monthToDateRange = (ym) => {
   const [y, m] = ym.split("-").map(Number);
-  const start = new Date(y, m - 1, 1);
-  const end = new Date(y, m, 0);
+  const lastDay = new Date(y, m, 0).getDate();
+  const mm = String(m).padStart(2, "0");
   return {
-    sd: start.toISOString().split("T")[0],
-    ed: end.toISOString().split("T")[0],
+    sd: `${y}-${mm}-01`,
+    ed: `${y}-${mm}-${String(lastDay).padStart(2, "0")}`,
   };
 };
 
@@ -60,7 +62,7 @@ const AllStreakLeaderboard = () => {
     totalConvertedLeads: 0, cumulativeTotalLeads: 0,
   });
 
-  const [filterMode, setFilterMode] = useState("single");
+  const [filterMode, setFilterMode] = useState("alltime");
   const [selectedDate, setSelectedDate] = useState(getTodayDate());
   const [rangeStart, setRangeStart] = useState("");
   const [rangeEnd, setRangeEnd] = useState("");
@@ -196,7 +198,11 @@ const AllStreakLeaderboard = () => {
 
       const { data } = await axios.get(`${API_URL}/streak/leaderboard`, {
         headers: { Authorization: `Bearer ${token}` },
-        params: { startDate: sd, endDate: ed },
+        // No dates in "All Time" mode → ask the backend for the full history
+        // (otherwise it falls back to the current month).
+        params: filterMode === "alltime" && !sd && !ed
+          ? { allTime: true }
+          : { startDate: sd, endDate: ed },
       });
 
       const rows = Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : [];
@@ -211,7 +217,7 @@ const AllStreakLeaderboard = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [API_URL, token, getEffectiveDates]);
+  }, [API_URL, token, getEffectiveDates, filterMode]);
 
   const isFirstRender = useRef(true);
 
@@ -253,6 +259,11 @@ const AllStreakLeaderboard = () => {
       const bVal = b[key] ?? 0;
       if (typeof aVal === "string")
         return sortOrder === "desc" ? bVal.localeCompare(aVal) : aVal.localeCompare(bVal);
+      // Ranking rule: converted leads first; when equal, conversion rate decides
+      if (aVal === bVal && key === "convertedLeads") {
+        const aRate = a.conversionRate ?? 0, bRate = b.conversionRate ?? 0;
+        return sortOrder === "desc" ? bRate - aRate : aRate - bRate;
+      }
       return sortOrder === "desc" ? bVal - aVal : aVal - bVal;
     });
 

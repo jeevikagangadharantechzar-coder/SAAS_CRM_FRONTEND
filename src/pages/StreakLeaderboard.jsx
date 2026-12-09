@@ -12,6 +12,13 @@ const isWonDeal = (s = "") => {
   return l.includes("won") || l.includes("closed won") || l.includes("win");
 };
 
+// ── Ranking — matches the Leaderboard page: converted leads first, ──────────
+//    and when equal, the higher conversion rate wins
+const byConversion = (a, b) =>
+  (b.convertedLeads ?? 0) !== (a.convertedLeads ?? 0)
+    ? (b.convertedLeads ?? 0) - (a.convertedLeads ?? 0)
+    : (b.conversionRate ?? 0) - (a.conversionRate ?? 0);
+
 // ── Animated background bubbles ───────────────────────────────────────────────
 const CardBubbles = ({ seed = 0, count = 12, colorPalette = ["#F59E0B", "#FBBF24", "#FCD34D"] }) => {
   const arr = Array.from({ length: count });
@@ -118,7 +125,7 @@ const StreakLeaderboard = ({ loading: externalLoading, deals = [], leads = [], s
         conversionRate:    p.totalLeads > 0 ? (p.convertedLeads / p.totalLeads) * 100 : 0,
         conversionDisplay: `${p.totalLeads > 0 ? ((p.convertedLeads / p.totalLeads) * 100).toFixed(1) : 0}%`,
       }))
-      .sort((a, b) => b.convertedLeads - a.convertedLeads || b.conversionRate - a.conversionRate);
+      .sort(byConversion);
 
     return sorted[0] || null;
   }, [deals, leads]);
@@ -160,9 +167,9 @@ const StreakLeaderboard = ({ loading: externalLoading, deals = [], leads = [], s
         rows = Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : [];
       }
 
-      // To satisfy the dashboard requirement: "who has converted large number in total and fastest first"
-      // Re-sort the available rows so the top performer is always the one with most converted leads
-      rows = [...rows].sort((a, b) => b.convertedLeads !== a.convertedLeads ? b.convertedLeads - a.convertedLeads : b.conversionRate - a.conversionRate);
+      // Same ranking as the Leaderboard page: most converted leads first,
+      // then higher conversion rate — so the #1 here is always the #1 there.
+      rows = [...rows].sort(byConversion);
       
       const top  = rows[0] || null;
       if (top) {
@@ -175,7 +182,7 @@ const StreakLeaderboard = ({ loading: externalLoading, deals = [], leads = [], s
     } finally {
       setLoading(false);
     }
-  }, [API_URL, token, startDate, endDate]);   // ← re-runs when dashboard filter changes
+  }, [API_URL, token, startDate, endDate, leaderboardData]);   // ← re-runs when dashboard filter or its data changes
 
   // Re-fetch whenever the dashboard's resolved date range changes
   useEffect(() => {
@@ -215,7 +222,7 @@ const StreakLeaderboard = ({ loading: externalLoading, deals = [], leads = [], s
       onClick={() => navigate("/leaderboard")}
       className="h-full cursor-pointer transition-all duration-300"
     >
-      <Card className="shadow-lg border-0 overflow-hidden relative bg-gradient-to-br from-yellow-50/60 to-amber-50/50 backdrop-blur-sm hover:shadow-xl transition-all duration-300 h-full">
+      <Card className="shadow-lg border-0 overflow-hidden relative bg-gradient-to-br from-yellow-50/60 to-amber-50/50 dark:from-amber-500/15 dark:to-amber-500/5 backdrop-blur-sm hover:shadow-xl transition-all duration-300 h-full">
         <CardBubbles seed={7} count={6} colorPalette={["#F59E0B", "#FBBF24", "#FCD34D"]} />
 
         {/* Header */}
@@ -266,7 +273,7 @@ const StreakLeaderboard = ({ loading: externalLoading, deals = [], leads = [], s
                     </div>
                     <div className="flex items-center gap-1 text-gray-500 text-xs">
                       <Flame className="w-3 h-3" />
-                      {topPerformer.streak ?? 0}d
+                      {topPerformer.convertedLeads ?? 0}/{topPerformer.totalLeads ?? 0}
                     </div>
                   </div>
                 </div>
