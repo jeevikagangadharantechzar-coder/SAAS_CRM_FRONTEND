@@ -29,7 +29,8 @@
       "warm": "دافئ",
       "cold": "بارد",
       "junk": "غير مجدٍ",
-      "converted": "محوَّل"
+      "converted": "محوَّل",
+      "rejected": "مرفوض"
     },
     "source": {
       "website": "الموقع الإلكتروني",

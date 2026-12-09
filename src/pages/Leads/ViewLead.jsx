@@ -3470,48 +3470,14 @@ const ViewLead = () => {
         isSubmitting={isSavingDetails}
       />
 
-      {/* Reject Modal */}
-      <Dialog open={showRejectModal} onOpenChange={setShowRejectModal}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <Ban className="w-5 h-5" />
-              Reject Lead
-            </DialogTitle>
-          </DialogHeader>
-
-          <p className="mb-3 text-gray-700">
-            Rejecting <span className="font-semibold">{lead.leadName}</span>. It will be marked
-            Rejected and stay disabled in the list for everyone. Please give a reason.
-          </p>
-
-          <textarea
-            rows={4}
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="Reason for rejecting this lead..."
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-300 resize-none mb-4"
-          />
-
-          <div className="flex justify-end gap-3">
-            <button
-              onClick={() => { setShowRejectModal(false); setRejectReason(""); }}
-              className="px-4 py-2 rounded-lg border hover:bg-gray-100 text-gray-700"
-            >
-              Cancel
-            </button>
-
-            <button
-              onClick={handleRejectSubmit}
-              disabled={rejecting || !rejectReason.trim()}
-              className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 flex items-center gap-2 disabled:opacity-60"
-            >
-              <Ban className="w-4 h-4" />
-              {rejecting ? "Rejecting..." : "Reject Lead"}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Reject Modal — same reasons dropdown as the Leads list */}
+      <LeadLossModal
+        isOpen={showRejectModal}
+        onClose={() => { setShowRejectModal(false); setRejectReason(""); }}
+        onSubmit={handleRejectSubmit}
+        leadName={lead?.leadName}
+        isSubmitting={rejecting}
+      />
 
       {/* Convert Modal */}
       <Dialog open={convertModalOpen} onOpenChange={setConvertModalOpen}>

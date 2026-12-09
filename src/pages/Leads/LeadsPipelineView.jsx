@@ -4,7 +4,7 @@ import { DndProvider, useDrag, useDrop } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { isTeamManager } from "../../utils/roles";
+import { isTeamManager, isSalesLike } from "../../utils/roles";
 import { Loader2, MoreVertical, Edit, Calendar, Ban, Handshake, Flag, Target, MessageSquarePlus, Eye, Trash2 } from "lucide-react";
 
 const ItemTypes = {
@@ -225,6 +225,11 @@ export default function LeadsPipelineView({
 
   const moveLead = async (leadId, fromStage, toStage) => {
     if (fromStage === toStage) return;
+    // Converted and Rejected leads are final — they never move in the pipeline
+    if (fromStage === "Converted" || fromStage === "Rejected") {
+      toast.error(`A ${fromStage.toLowerCase()} lead cannot be moved.`);
+      return;
+    }
 
     if (toStage === "Cold" && (fromStage === "Warm" || fromStage === "Hot" || fromStage === "New")) {
       const leadObj = localLeads.find(l => l._id === leadId);
@@ -235,8 +240,8 @@ export default function LeadsPipelineView({
     }
 
     if (toStage === "Rejected") {
-      if (userRole !== "Admin" && !isTeamManager()) {
-        toast.error("Only Admins and team managers can reject leads.");
+      if (userRole !== "Admin" && !isSalesLike(userRole) && !isTeamManager()) {
+        toast.error("You don't have permission to reject leads.");
         fetchPipelineLeads();
         return;
       }
@@ -429,10 +434,12 @@ function LeadCard({
   onLeadClick,
 }) {
   const isTerminal = stageId === "Rejected";
+  const isConverted = stageId === "Converted";
   const [{ isDragging }, dragRef] = useDrag({
     type: ItemTypes.LEAD,
     item: { id: lead._id, from: stageId },
-    canDrag: () => !isTerminal,
+    // Converted / Rejected cards are locked in place
+    canDrag: () => !isTerminal && !isConverted,
     collect: (monitor) => ({ isDragging: monitor.isDragging() }),
   });
 
@@ -461,7 +468,7 @@ function LeadCard({
   return (
     <div
       ref={dragRef}
-      className={`border border-gray-200 p-3 rounded-xl shadow-sm bg-white hover:shadow-md transition-shadow relative ${isTerminal ? "pointer-events-none select-none opacity-65" : "cursor-move"}`}
+      className={`border border-gray-200 p-3 rounded-xl shadow-sm bg-white hover:shadow-md transition-shadow relative ${isTerminal ? "pointer-events-none select-none opacity-65" : isConverted ? "cursor-default" : "cursor-move"}`}
       style={{ opacity: isDragging ? 0.5 : 1 }}
     >
       {editingFollowUpId === lead._id && (
@@ -483,7 +490,8 @@ function LeadCard({
         />
       )}
 
-      <div className="absolute top-2 right-2 flex items-center" ref={menuRef}>
+      {/* pointer-events-auto: keeps the menu (View History) usable on rejected cards */}
+      <div className="absolute top-2 right-2 flex items-center pointer-events-auto" ref={menuRef}>
         {/* Linked Work Icons */}
         {((lead.activeTasks && lead.activeTasks.length > 0) || (lead.activeTargets && lead.activeTargets.length > 0)) && (
           <div
@@ -535,25 +543,30 @@ function LeadCard({
             style={{ top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }}
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onEdit(lead._id); }}
-              className="flex items-center w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
-            >
-              <Edit className="w-4 h-4 mr-2" /> Edit Lead
-            </button>
-            <button
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onAddNote(lead); }}
-              className="flex items-center w-full px-3 py-2 text-sm text-blue-600 hover:bg-gray-100"
-            >
-              <MessageSquarePlus className="w-4 h-4 mr-2" /> Add Follow-up Note
-            </button>
+            {/* Rejected leads are read-only — only View History is offered */}
+            {!isTerminal && (
+              <>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onEdit(lead._id); }}
+                  className="flex items-center w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                >
+                  <Edit className="w-4 h-4 mr-2" /> Edit Lead
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onAddNote(lead); }}
+                  className="flex items-center w-full px-3 py-2 text-sm text-blue-600 hover:bg-gray-100"
+                >
+                  <MessageSquarePlus className="w-4 h-4 mr-2" /> Add Follow-up Note
+                </button>
+              </>
+            )}
             <button
               onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onViewHistory(lead); }}
               className="flex items-center w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
             >
               <Eye className="w-4 h-4 mr-2" /> View History
             </button>
-            {stageId !== "Converted" && (
+            {!isConverted && !isTerminal && (
               <button
                 onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onConvert(lead); }}
                 className="flex items-center w-full px-3 py-2 text-sm text-green-600 hover:bg-gray-100"
@@ -561,7 +574,7 @@ function LeadCard({
                 <Handshake className="w-4 h-4 mr-2" /> Convert
               </button>
             )}
-            {!isTerminal && (
+            {!isTerminal && !isConverted && (
               <button
                 onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onReject(lead); }}
                 className="flex items-center w-full px-3 py-2 text-sm text-red-600 hover:bg-gray-100"
@@ -569,7 +582,7 @@ function LeadCard({
                 <Ban className="w-4 h-4 mr-2" /> Reject
               </button>
             )}
-            {onTrash && (
+            {onTrash && !isTerminal && (
               <button
                 onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onTrash(lead); }}
                 className="flex items-center w-full px-3 py-2 text-sm text-red-600 hover:bg-gray-100"

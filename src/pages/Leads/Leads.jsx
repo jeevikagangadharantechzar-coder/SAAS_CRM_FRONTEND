@@ -923,32 +923,13 @@ const updateFilter = (key, value, setter) => {
     setMenuOpen(null);
   };
 
-  const handleRejectClick = async (lead) => {
-    if (lead.isDowngrade) {
-      setLeadToReject({ id: lead._id || lead.id, name: lead.leadName, isDowngrade: true });
-      setRejectReason("");
-      setShowRejectModal(true);
-      setMenuOpen(null);
-    } else {
-      setMenuOpen(null);
-      if (!window.confirm("Are you sure you want to reject this lead?")) return;
-      setRejecting(true);
-      try {
-        const token = localStorage.getItem("token");
-        await axios.patch(
-          `${API_URL}/leads/${lead._id || lead.id}/reject`,
-          { reason: "Rejected by user", customReason: "" },
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        toast.success("Lead rejected");
-        setPipelineTrigger((prev) => prev + 1);
-        fetchLeads();
-      } catch (error) {
-        toast.error(error.response?.data?.message || "Failed to reject lead");
-      } finally {
-        setRejecting(false);
-      }
-    }
+  // Reject and move-to-Cold both open LeadLossModal so a real reason is
+  // picked from the dropdown — Loss Analytics groups by that reason.
+  const handleRejectClick = (lead) => {
+    setLeadToReject({ id: lead._id || lead.id, name: lead.leadName, isDowngrade: !!lead.isDowngrade });
+    setRejectReason("");
+    setShowRejectModal(true);
+    setMenuOpen(null);
   };
 
   const handleRejectSubmit = async (lossData) => {
@@ -1553,7 +1534,8 @@ const updateFilter = (key, value, setter) => {
             <button
               type="button"
               onClick={() => openHistoryModal(lead)}
-              className={`inline-flex items-center justify-center p-2 rounded-lg hover:bg-gray-100 transition-colors ${isFollowUpMissed(lead) ? "text-red-500 hover:text-red-600" : "text-gray-500 hover:text-blue-600"
+              // pointer-events-auto: history stays viewable on rejected (disabled) rows
+              className={`pointer-events-auto inline-flex items-center justify-center p-2 rounded-lg hover:bg-gray-100 transition-colors ${isFollowUpMissed(lead) ? "text-red-500 hover:text-red-600" : "text-gray-500 hover:text-blue-600"
                 }`}
               title={isFollowUpMissed(lead) ? "Missed follow-up — view history" : "View follow-up history"}
             >
@@ -1636,18 +1618,16 @@ const updateFilter = (key, value, setter) => {
             <Eye className="w-4 h-4" />
           </button>
 
-          {/* {userRole === "Admin" && (
-            <>
-              <button
-                onClick={() => navigate(`/${tenantSlug}/leads/rejected`)}
-                className="text-red-500 hover:text-red-700 p-1.5 rounded-md hover:bg-red-50 transition-colors"
-                title="View Rejected Leads"
-              >
-                <Ban className="w-4 h-4" />
-              </button>
-
-            </>
-          )} */}
+          {/* Rejected Leads page — same roles the /leads/rejected API allows */}
+          {(userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) && (
+            <button
+              onClick={() => navigate(`/${tenantSlug}/leads/rejected`)}
+              className="text-red-500 hover:text-red-700 p-1.5 rounded-md hover:bg-red-50 transition-colors"
+              title="View Rejected Leads"
+            >
+              <Ban className="w-4 h-4" />
+            </button>
+          )}
 
           {/* Same check as the createleads route guard, so the button never leads to a redirect */}
           {hasRolePermission("create_lead") && (
@@ -1817,6 +1797,7 @@ const updateFilter = (key, value, setter) => {
                 <option value="Cold">{t("leads.status.cold")}</option>
                 <option value="Junk">{t("leads.status.junk")}</option>
                 <option value="Converted">{t("leads.status.converted")}</option>
+                <option value="Rejected">{t("leads.status.rejected")}</option>
               </select>
             </div>
 
@@ -2233,6 +2214,20 @@ const updateFilter = (key, value, setter) => {
                                 className={`flex items-center w-full px-3 py-2 text-sm whitespace-nowrap ${isDisabled ? "text-gray-300 cursor-not-allowed" : "text-green-600 hover:bg-gray-100"}`}
                               >
                                 <Handshake className="w-4 h-4 mr-2" /> {t("leads.actions.convert")}
+                              </button>
+                            )}
+
+                            {/* Reject — opens LeadLossModal to pick the reason */}
+                            {!isTerminal && lead.status !== "Converted" &&
+                              (userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRejectClick(lead);
+                                }}
+                                className="flex items-center w-full px-3 py-2 text-sm whitespace-nowrap text-red-600 hover:bg-gray-100"
+                              >
+                                <Ban className="w-4 h-4 mr-2" /> Reject
                               </button>
                             )}
 

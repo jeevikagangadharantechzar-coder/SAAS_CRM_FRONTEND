@@ -29,7 +29,8 @@
       "warm": "Warm",
       "cold": "Cold",
       "junk": "Junk",
-      "converted": "Converted"
+      "converted": "Converted",
+      "rejected": "Rejected"
     },
     "source": {
       "website": "Website",
