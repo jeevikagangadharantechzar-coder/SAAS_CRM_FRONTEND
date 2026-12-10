@@ -460,6 +460,9 @@ const ACTIVITY_TYPE_META = {
     bg: "bg-blue-100",
     iconColor: "text-blue-600",
   },
+  image_uploaded: { icon: FileImage, bg: "bg-blue-100", iconColor: "text-blue-600" },
+  file_deleted: { icon: Trash2, bg: "bg-red-100", iconColor: "text-red-600" },
+  file_restored: { icon: Paperclip, bg: "bg-green-100", iconColor: "text-green-600" },
   note_added: { icon: Edit, bg: "bg-yellow-100", iconColor: "text-yellow-600" },
   proposal_sent: {
     icon: FileText,
