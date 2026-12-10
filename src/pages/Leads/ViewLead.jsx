@@ -2810,6 +2810,8 @@ const ViewLead = () => {
                                 <Download size={15} />
                                 <span className="hidden sm:inline">Download</span>
                               </button>
+                              {/* Team managers never delete files (Admin / owner only). */}
+                              {!isTeamManager() && (
                               <button
                                 onClick={() => handleDeleteAttachment(idx)}
                                 disabled={deletingAttachmentIdx === idx}
@@ -2822,6 +2824,7 @@ const ViewLead = () => {
                                 )}
                                 <span className="hidden sm:inline">Delete</span>
                               </button>
+                              )}
                             </div>
                           </li>
                         );
@@ -2895,6 +2898,7 @@ const ViewLead = () => {
                           >
                             <Download size={14} />
                           </button>
+                          {!isTeamManager() && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -2909,6 +2913,7 @@ const ViewLead = () => {
                               <Trash2 size={14} />
                             )}
                           </button>
+                          )}
                         </div>
                       ))}
                     </div>

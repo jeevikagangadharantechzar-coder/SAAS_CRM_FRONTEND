@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { toast } from 'react-toastify';
 import ConfirmModal from './ConfirmModal';
 import PromptModal from './PromptModal';
+import { isTeamManager } from '../../utils/roles';
 
 const getBaseUrl = () => import.meta.env.VITE_SI_URI || "http://localhost:5000";
 
@@ -14,6 +15,10 @@ import { api } from '../../services/api';
 const DocumentDrawer = ({ doc, onClose }) => {
   const { user } = useSelector((state) => state.auth);
   const isAdmin = user?.role?.name === 'Admin';
+  // Team managers never delete their team's documents — only ones of their own
+  // (e.g. an external file they uploaded and assigned to themselves).
+  const assigneeId = String(doc?.assignedTo?._id || doc?.assignedTo || "");
+  const canDelete = !isTeamManager(user?.role) || (!!assigneeId && assigneeId === String(user?._id || user?.id || ""));
 
   const [replyText, setReplyText] = useState("");
   
@@ -282,8 +287,8 @@ const DocumentDrawer = ({ doc, onClose }) => {
 
         {/* Footer Actions */}
         <div className="p-4 border-t border-slate-200 flex justify-between bg-slate-50">
-          {!isInvoice ? (
-            <button 
+          {!isInvoice && canDelete ? (
+            <button
               onClick={handleDelete}
               className="flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors text-sm font-medium"
             >

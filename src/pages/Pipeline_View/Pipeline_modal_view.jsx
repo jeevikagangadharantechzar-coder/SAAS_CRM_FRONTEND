@@ -5083,6 +5083,8 @@ function Pipeline_modal_view() {
                                   Download
                                 </span>
                               </button>
+                              {/* Team managers never delete files (Admin / owner only). */}
+                              {!isTeamManager() && (
                               <button
                                 onClick={() => handleDeleteAttachment(idx)}
                                 disabled={deletingAttachmentIdx === idx}
@@ -5098,6 +5100,7 @@ function Pipeline_modal_view() {
                                   Delete
                                 </span>
                               </button>
+                              )}
                             </div>
                           </li>
                         );
@@ -5186,6 +5189,7 @@ function Pipeline_modal_view() {
                             >
                               <Download size={14} />
                             </button>
+                            {!isTeamManager() && (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -5200,6 +5204,7 @@ function Pipeline_modal_view() {
                                 <Trash2 size={14} />
                               )}
                             </button>
+                            )}
                           </div>
                         );
                       })}

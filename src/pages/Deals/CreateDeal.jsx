@@ -618,6 +618,11 @@ export default function CreateDeal() {
 
 /* ── Handle Remove File Function ─────────────────────── */
   const handleRemoveFile = useCallback((idx, type = "new") => {
+    // Team managers can add files but never delete saved ones.
+    if (type !== "new" && isTeamManager()) {
+      toast.info("Only the Admin can delete saved files");
+      return;
+    }
     if (type === "new") {
       setFormData((prev) => ({
         ...prev,
@@ -649,6 +654,10 @@ export default function CreateDeal() {
   };
 
   const handleRemoveImage = (idx, type = "new") => {
+    if (type !== "new" && isTeamManager()) {
+      toast.info("Only the Admin can delete saved files");
+      return;
+    }
     if (type === "new") {
       setFormData((prev) => ({ ...prev, images: prev.images.filter((_, i) => i !== idx) }));
     } else {
