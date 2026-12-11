@@ -83,6 +83,10 @@ import InvoiceModal from "../invoice/InvoiceModal.jsx";
 import MeetingModal from "../meetings/MeetingModal.jsx";
 import useMeetings from "../meetings/useMeetings.js";
 import LinkedTasksTargetsTab from "../../components/LinkedTasksTargetsTab";
+import CurrencyLogo, {
+  resolveDealCurrency,
+  formatDealValueWithCurrency,
+} from "../../components/CurrencyLogo";
 
 // Email validation function
 const validateEmail = (email) => {
@@ -2010,10 +2014,10 @@ function Pipeline_modal_view() {
 
   // ── Deal details edit handlers ────────────────────────────────
   const parseDealValue = (val) => {
-    if (!val) return { amount: "", currency: "INR" };
-    const match = String(val).match(/^([\d,]+)\s*([A-Za-z]+)$/);
+    if (!val) return { amount: "", currency: deal?.currency || "INR" };
+    const match = String(val).match(/^([\d,]+(?:\.\d+)?)\s*([A-Za-z]+)$/);
     if (!match)
-      return { amount: String(val).replace(/,/g, ""), currency: "INR" };
+      return { amount: String(val).replace(/,/g, ""), currency: deal?.currency || "INR" };
     return {
       amount: match[1].replace(/,/g, ""),
       currency: match[2].toUpperCase(),
@@ -2364,13 +2368,7 @@ function Pipeline_modal_view() {
 
   // ── Format helpers ──────────────────────────────────────────
   const formatCurrencyValue = (val) => {
-    if (!val) return "-";
-    const match = val.match(/^([\d,]+)\s*([A-Za-z]+)$/);
-    if (!match) return val;
-    const number = match[1].replace(/,/g, "");
-    const currency = match[2].toUpperCase();
-    const formattedNumber = Number(number).toLocaleString("en-IN");
-    return `${formattedNumber} ${currency}`;
+    return formatDealValueWithCurrency(val, deal?.currency);
   };
 
   const getStageBadgeClass = (stage) => {
@@ -3109,7 +3107,12 @@ function Pipeline_modal_view() {
                       <span className="text-xs text-slate-400 block font-medium">
                         Deal Value
                       </span>
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-slate-800 inline-flex items-center gap-1.5">
+                        <CurrencyLogo
+                          currency={resolveDealCurrency(deal)}
+                          size={15}
+                          className="text-slate-600 flex-shrink-0"
+                        />
                         {formatCurrencyValue(deal.value)}
                       </span>
                     </div>
@@ -3863,9 +3866,10 @@ function Pipeline_modal_view() {
                                 </div>
                               </div>
                               <div className="flex items-center text-slate-700">
-                                <DollarSign
+                                <CurrencyLogo
+                                  currency={resolveDealCurrency(deal)}
                                   size={18}
-                                  className="mr-3 text-slate-500"
+                                  className="mr-3 text-slate-500 flex-shrink-0"
                                 />
                                 <div>
                                   <p className="text-sm font-medium">Value</p>
@@ -4305,7 +4309,12 @@ function Pipeline_modal_view() {
                             </div>
 
                             <div>
-                              <label className="block text-sm font-medium text-slate-700 mb-1">
+                              <label className="flex items-center gap-1.5 text-sm font-medium text-slate-700 mb-1">
+                                <CurrencyLogo
+                                  currency={editFormData.currency || resolveDealCurrency(deal)}
+                                  size={15}
+                                  className="text-slate-600 flex-shrink-0"
+                                />
                                 Value
                               </label>
                               <div className="flex gap-2">

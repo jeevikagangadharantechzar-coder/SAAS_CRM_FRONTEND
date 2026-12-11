@@ -36,6 +36,7 @@ import useTeamManagers, { managerOptionLabel } from "../../hooks/useTeamManagers
 import ManagerReplaceWarning from "../../components/ManagerReplaceWarning";
 import DealProductsSection from "./DealProductsSection";
 import { validateForm, requiredFields, requiredString } from "../../utils/formValidation";
+import CurrencyLogo, { getCurrencySymbol } from "../../components/CurrencyLogo";
 
 const dealRequiredSchema = requiredFields({
   dealName: requiredString("Deal name"),
@@ -1443,7 +1444,7 @@ export default function CreateDeal() {
               {/* Deal Value & Currency */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
-                  <DollarSign size={16} /> Deal Value <span className="text-red-500">*</span>
+                  <CurrencyLogo currency={formData.currency} size={16} /> Deal Value <span className="text-red-500">*</span>
                 </label>
                 <div className="flex gap-2 w-full">
                   <select
@@ -1487,7 +1488,7 @@ export default function CreateDeal() {
                         <span className="text-gray-400 animate-pulse">Converting...</span>
                       ) : convertedValue !== null ? (
                         <span className="font-semibold text-green-600">
-                          {currencyOptions.find((c) => c.code === userCurrency)?.symbol} {convertedValue.toLocaleString()}
+                          {getCurrencySymbol(userCurrency)} {convertedValue.toLocaleString()}
                         </span>
                       ) : null}
                     </p>

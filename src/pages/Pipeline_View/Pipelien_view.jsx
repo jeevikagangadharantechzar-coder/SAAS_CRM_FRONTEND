@@ -15,6 +15,7 @@
   import { TourProvider, useTour } from "@reactour/tour";
   import { Eye, Flag, GitBranch, Target } from "lucide-react";
   import LinkedWorkModal from "../components/LinkedWorkModal";
+  import CurrencyLogo, { resolveDealCurrency } from "../../components/CurrencyLogo";
 
   // Import the Lost Deal components
   import useLostDealModal from "../LostDealModal/LossDeal";
@@ -1215,9 +1216,14 @@ const STAGES = [
               <div className="flex items-center">
                 <div>
                   <div className="text-xs text-gray-500">Value</div>
-                  <div className="text-sm font-semibold text-gray-800">
+                  <div className="text-sm font-semibold text-gray-800 flex items-center gap-1">
                     {deal.value ? (
                       <>
+                        <CurrencyLogo
+                          currency={resolveDealCurrency(deal)}
+                          size={14}
+                          className="text-gray-600 flex-shrink-0"
+                        />
                         {(() => {
                           const formatted = formatCurrencyValue(deal.value);
                           const match = formatted.match(/^([\d,]+)([A-Z]+)$/);

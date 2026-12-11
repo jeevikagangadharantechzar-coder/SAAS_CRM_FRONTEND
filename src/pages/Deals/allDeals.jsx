@@ -21,6 +21,10 @@ import { initSocket, getSocket } from "../../utils/socket";
 import { exportRowsToExcel, downloadExcelTemplate, parseExcelFile } from "../../utils/excelImportExport";
 import LinkedWorkModal from "../components/LinkedWorkModal";
 import ImportAssignModeDialog from "../../components/ImportAssignModeDialog";
+import CurrencyLogo, {
+  resolveDealCurrency,
+  formatDealValueWithCurrency,
+} from "../../components/CurrencyLogo";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -1556,8 +1560,15 @@ function AllDealsComponent() {
                         "-"
                       )}
                     </td>
-                    <td className="px-6 py-4">
-                      {formatCurrencyValue(deal.value)}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CurrencyLogo
+                          currency={resolveDealCurrency(deal)}
+                          size={14}
+                          className="text-gray-500 flex-shrink-0"
+                        />
+                        {formatDealValueWithCurrency(deal.value, deal.currency)}
+                      </span>
                     </td>
                     {/* <td className="px-6 py-4">
                       {deal.preferredCurrency === userCurrency && deal.preferredCurrencyValue != null
