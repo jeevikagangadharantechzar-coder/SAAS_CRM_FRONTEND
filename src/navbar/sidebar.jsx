@@ -35,7 +35,9 @@ import {
   Package,
   Layers,
   Boxes,
+  BadgePercent,
 } from "lucide-react";
+import { canSeeIncentives } from "../pages/incentives/incentiveUtils";
 
 const WhatsAppIcon = ({ size = 18, color = "currentColor" }) => (
   <svg viewBox="0 0 24 24" fill={color} width={size} height={size}>
@@ -753,6 +755,17 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
           icon={<Receipt />}
           label={t("sidebar.invoices")}
           hasPermission={(isAdmin || userPermissions.invoices) && hasPlanFeature("invoices")}
+          sidebarOpen={isOpen}
+        />
+
+        {/* Sales Incentives — own module under Invoices. Shown to the
+            "incentives" permission (all), team managers (team) and Sales (own),
+            even without the Invoices permission. */}
+        <SidebarItem
+          to="incentives"
+          icon={<BadgePercent />}
+          label={t("sidebar.incentives", "Incentives")}
+          hasPermission={canSeeIncentives() && hasPlanFeature("invoices")}
           sidebarOpen={isOpen}
         />
 

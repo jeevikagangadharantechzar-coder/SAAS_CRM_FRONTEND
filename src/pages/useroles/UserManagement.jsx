@@ -8,6 +8,9 @@ import EditRoleModal from "./EditRoleModal";
 import DeleteModal from "./DeleteModal";
 import { isManagerRole } from "./teamRoles";
 import TeamMembersBadge from "./TeamMembersBadge";
+import IncentiveSettings from "./IncentiveSettings";
+import { useSearchParams } from "react-router-dom";
+import { BadgePercent } from "lucide-react";
 import axios from "axios";
 import toast, { Toaster } from "react-hot-toast";
 import { useSelector } from "react-redux";
@@ -119,7 +122,12 @@ function UserManagementInner() {
   const [searchUserQuery,    setSearchUserQuery]    = useState("");
   const [searchRoleQuery,    setSearchRoleQuery]    = useState("");
   const [statusFilter,       setStatusFilter]       = useState("all");
-  const [activeSlide,        setActiveSlide]        = useState("users");
+  // Incentive % settings tab — Admin only (?tab=incentives opens it directly)
+  const isAdminViewer = user?.role?.name?.toLowerCase() === "admin";
+  const [searchParams] = useSearchParams();
+  const [activeSlide,        setActiveSlide]        = useState(
+    () => (searchParams.get("tab") === "incentives" && isAdminViewer ? "incentives" : "users")
+  );
 
   const { setIsOpen, setCurrentStep, currentStep } = useTour();
   const containerRef = useRef(null);
@@ -408,6 +416,20 @@ function UserManagementInner() {
                   <Shield size={18} />Roles ({filteredRoles.length})
                 </div>
               </button>
+              {isAdminViewer && (
+                <button
+                  onClick={() => setActiveSlide("incentives")}
+                  className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                    activeSlide === "incentives"
+                      ? "border-[#d8b75a] text-[#94701a] dark:text-[#dcc587]"
+                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <BadgePercent size={18} />Incentives
+                  </div>
+                </button>
+              )}
             </nav>
           </div>
         </div>
@@ -777,6 +799,13 @@ function UserManagementInner() {
               )}
             </div>
           </div>
+
+          {/* ══ Incentive % settings (Admin) ═════════════════════════════════ */}
+          {isAdminViewer && activeSlide === "incentives" && (
+            <div className="w-full max-w-6xl">
+              <IncentiveSettings avatarOf={(id) => users.find((u) => u._id === id)?.profileImageUrl} defaultAvatar={DEFAULT_AVATAR} />
+            </div>
+          )}
         </div>
       </div>
     </div>

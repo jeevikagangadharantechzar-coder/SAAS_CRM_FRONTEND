@@ -488,6 +488,12 @@ const ACTIVITY_TYPE_META = {
     bg: "bg-green-100",
     iconColor: "text-green-600",
   },
+  // Sales incentive given / changed / cancelled on a paid invoice
+  invoice_incentive: {
+    icon: DollarSign,
+    bg: "bg-emerald-100",
+    iconColor: "text-emerald-700",
+  },
   meeting_scheduled: {
     icon: Calendar,
     bg: "bg-pink-100",

@@ -29,6 +29,13 @@ import { AddWidgetModal } from "./AddWidgetModal";
 import { CustomListWidget } from "./CustomListWidget";
 import { NoteWidget } from "./NoteWidget";
 import ManagerTeamCard from "./ManagerTeamCard";
+import IncentivesWidget from "./IncentivesWidget";
+import { canSeeIncentives, canManageIncentives, isManagerRoleUser } from "../pages/incentives/incentiveUtils";
+
+// Sales Incentives card: "incentives" permission → everyone's, team manager →
+// team's, Sales → own. Other roles don't get the card.
+const incentiveCardTitle = () =>
+  canManageIncentives() ? "Sales Incentives" : isManagerRoleUser() ? "Team Incentives" : "My Incentives";
 
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -730,7 +737,19 @@ const AdminDashboard = () => {
     { id: "revenue", title: "Revenue Trend", visible: true },
     { id: "pipeline", title: "Sales Pipeline", visible: true },
     { id: "distribution", title: "Deal Distribution", visible: true },
+    ...(canSeeIncentives() ? [{ id: "incentives", title: incentiveCardTitle(), visible: true }] : []),
   ];
+
+  // Saved layouts from before a widget existed don't list it: add any missing
+  // defaults (and drop ones this role can't have) so new widgets show up and
+  // can be toggled in "Add Widget".
+  const withDefaultWidgets = (saved) => {
+    if (!Array.isArray(saved)) return defaultBuiltin;
+    const allowed = new Set(defaultBuiltin.map((w) => w.id));
+    const kept = saved.filter((w) => w?.id && (w.id !== "incentives" || allowed.has("incentives")));
+    const have = new Set(kept.map((w) => w.id));
+    return [...kept, ...defaultBuiltin.filter((w) => !have.has(w.id))];
+  };
 
   const [isAddWidgetModalOpen, setIsAddWidgetModalOpen] = useState(false);
   const [customWidgets, setCustomWidgets] = useState(() => {
@@ -763,10 +782,10 @@ const AdminDashboard = () => {
     try {
       if (storedUser?.dashboardConfig) {
         const parsed = JSON.parse(storedUser.dashboardConfig);
-        if (parsed.builtinWidgetsConfig) return parsed.builtinWidgetsConfig;
+        if (parsed.builtinWidgetsConfig) return withDefaultWidgets(parsed.builtinWidgetsConfig);
       }
       const saved = localStorage.getItem(`builtin_widgets_${storedUser?._id || "default"}`);
-      return saved ? JSON.parse(saved) : defaultBuiltin;
+      return saved ? withDefaultWidgets(JSON.parse(saved)) : defaultBuiltin;
     } catch {
       return defaultBuiltin;
     }
@@ -842,6 +861,17 @@ const AdminDashboard = () => {
     const widget = builtinWidgetsConfig.find(w => w.id === id);
     return widget ? widget.visible !== false : true; // default to true if missing
   };
+
+  // Row below the summary cards: column count follows how many cards are on
+  const showIncentives = canSeeIncentives() && isWidgetVisible("incentives");
+  const smallCardCount =
+    ["currency", "pending", "leaderboard"].filter((id) => isWidgetVisible(id)).length + (showIncentives ? 1 : 0);
+  const smallCardGrid = {
+    1: "md:grid-cols-1",
+    2: "md:grid-cols-2",
+    3: "md:grid-cols-3",
+    4: "md:grid-cols-2 xl:grid-cols-4",
+  }[smallCardCount] || "md:grid-cols-3";
 
   const [leads, setLeads] = useState([]);
   const [deals, setDeals] = useState([]);
@@ -1129,7 +1159,7 @@ const AdminDashboard = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-1 gap-5 relative z-10">
         {/* Currency Breakdown + Pending + Leaderboard */}
-        <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className={`lg:col-span-3 grid grid-cols-1 ${smallCardGrid} gap-5`}>
           {isWidgetVisible("currency") && <CurrencyBreakdownCard revenueData={revenueByCurrency} loading={loading} />}
           {isWidgetVisible("pending") && <PendingInvoicesCard invoices={recentInvoices} loading={loading} />}
           {isWidgetVisible("leaderboard") && (
@@ -1149,6 +1179,9 @@ const AdminDashboard = () => {
                 onClick={() => navigate("/meetings")}
               />
             )
+          )}
+          {showIncentives && (
+            <IncentivesWidget title={incentiveCardTitle()} />
           )}
         </div>
 
@@ -1228,6 +1261,8 @@ const AdminDashboard = () => {
         builtinWidgetsConfig={builtinWidgetsConfig.map(w => 
           w.id === "leaderboard" 
             ? { ...w, title: storedUser?.role?.name === "Admin" ? "Streak Leaderboard" : "Meetings" }
+            : w.id === "incentives"
+            ? { ...w, title: incentiveCardTitle() }
             : w
         )}
         setBuiltinWidgetsConfig={setBuiltinWidgetsConfig}

@@ -23,6 +23,71 @@ import { toast } from "react-toastify";
 import { useModal } from "../../context/ModalContext";
 import InvoiceModal from "./InvoiceModal";
 import InvoicePreviewModal from "./InvoicePreviewModal";
+import { BadgePercent } from "lucide-react";
+import {
+  INCENTIVE_STATUS,
+  INCENTIVE_CHANGED_EVENT,
+  incentiveApi,
+  money as incentiveMoney,
+  paymentLabel,
+  fmtDate,
+  canSeeIncentives,
+  isSalesRoleUser,
+} from "../incentives/incentiveUtils";
+
+const STATUS_LABEL = { paid: "Paid", unpaid: "Unpaid", partially_paid: "Partially Paid" };
+const personName = (u) => (u && typeof u === "object" ? `${u.firstName || ""} ${u.lastName || ""}`.trim() : "");
+
+// Every event for the invoice's Activity tab, newest first.
+const buildInvoiceTimeline = (invoice, incentiveEvents = []) => {
+  const events = [];
+  const history = invoice.statusHistory || [];
+
+  events.push({
+    key: "created", at: invoice.createdAt, by: personName(history[0]?.changedBy),
+    title: `Invoice created${history[0]?.status ? ` (${STATUS_LABEL[history[0].status] || history[0].status})` : ""}`,
+    icon: FileText, bg: "bg-blue-100", color: "text-blue-600",
+  });
+
+  // Status / payment changes after creation
+  history.slice(1).forEach((h, i) => {
+    events.push({
+      key: `status-${i}`, at: h.changedAt, by: personName(h.changedBy),
+      title: `Status changed to ${STATUS_LABEL[h.status] || h.status}${
+        h.amountPaid ? ` (paid ${Number(h.amountPaid).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${invoice.currency || ""})` : ""
+      }`,
+      icon: CheckCircle, bg: "bg-green-100", color: "text-green-600",
+    });
+  });
+
+  if (invoice.updatedAt && invoice.updatedAt !== invoice.createdAt) {
+    events.push({
+      key: "updated", at: invoice.updatedAt, title: "Invoice last updated",
+      icon: Clock, bg: "bg-emerald-100", color: "text-emerald-600",
+    });
+  }
+
+  incentiveEvents.forEach((ev, i) => {
+    const negative = ["cancelled", "invoice_unpaid"].includes(ev.action) ||
+      (ev.action === "status_changed" && /Rejected/.test(ev.description || ""));
+    events.push({
+      key: `inc-${i}`, at: ev.at, by: ev.by === "System" ? "" : ev.by, title: ev.description,
+      icon: BadgePercent, bg: negative ? "bg-red-100" : "bg-emerald-100", color: negative ? "text-red-600" : "text-emerald-600",
+    });
+  });
+
+  if (invoice.emailSentAt) {
+    events.push({
+      key: "email", at: invoice.emailSentAt, title: "Invoice email sent",
+      icon: Mail, bg: "bg-purple-100", color: "text-purple-600",
+    });
+  }
+
+  // Newest first; on a tie keep the order above reversed (e.g. incentive after "updated")
+  return events
+    .map((e, i) => ({ ...e, _i: i }))
+    .sort((a, b) => (new Date(b.at || 0) - new Date(a.at || 0)) || (b._i - a._i));
+};
 
 const InvoiceView = () => {
   const API_URL = import.meta.env.VITE_API_URL;
@@ -39,6 +104,11 @@ const InvoiceView = () => {
   // The edit form (and the data it loads) is only mounted while editing
   const [isEditing, setIsEditing] = useState(false);
   const { isOpen: isModalOpen, openModal } = useModal();
+  // Sales incentive(s) of this invoice — read-only here; managed in the Incentives module
+  const [incentives, setIncentives] = useState([]);
+  const showIncentives = canSeeIncentives();
+  // Sales person, invoice not paid yet: what they get once it is
+  const [canEarn, setCanEarn] = useState(null);
 
   // Fetch invoice details
   const fetchInvoice = useCallback(async () => {
@@ -59,6 +129,41 @@ const InvoiceView = () => {
   useEffect(() => {
     fetchInvoice();
   }, [fetchInvoice]);
+
+  // Incentive for this invoice — reloaded whenever the invoice reloads (e.g.
+  // just marked paid → incentive created) or an incentive changes elsewhere.
+  const fetchIncentives = useCallback(async () => {
+    if (!showIncentives || !id) return;
+    try {
+      const data = await incentiveApi("get", `/invoice/${id}`);
+      setIncentives(data?.incentives || []);
+    } catch {
+      setIncentives([]);
+    }
+  }, [id, showIncentives]);
+
+  useEffect(() => {
+    fetchIncentives();
+  }, [fetchIncentives, invoice?.status, invoice?.updatedAt]);
+
+  useEffect(() => {
+    setCanEarn(null);
+    if (!showIncentives || !isSalesRoleUser() || !invoice?.status || invoice.status === "paid") return;
+    let cancelled = false;
+    incentiveApi("get", "/potential")
+      .then((p) => {
+        const row = (p.invoices || []).find((i) => String(i._id) === String(id));
+        if (!cancelled && row) setCanEarn({ amount: row.tenantAmount, currency: p.currency, percentage: p.percentage });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [id, showIncentives, invoice?.status, invoice?.updatedAt]);
+
+  useEffect(() => {
+    const onChanged = () => fetchIncentives();
+    window.addEventListener(INCENTIVE_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(INCENTIVE_CHANGED_EVENT, onChanged);
+  }, [fetchIncentives]);
 
   useEffect(() => {
     if (!isModalOpen) setIsEditing(false);
@@ -502,57 +607,22 @@ const InvoiceView = () => {
                     Updates and changes for this invoice
                   </p>
                 </div>
+                {/* Newest first — the latest change is always at the top */}
                 <div className="p-6 space-y-6">
-                  {/* Invoice created */}
-                  <div className="flex items-start">
-                    <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                      <FileText size={16} className="text-blue-600" />
-                    </div>
-                    <div className="ml-4">
-                      <h3 className="text-slate-700">
-                        Invoice created
-                      </h3>
-                      <p className="text-base text-slate-600 mt-1">
-                        {invoice.createdAt
-                          ? new Date(invoice.createdAt).toLocaleString()
-                          : "N/A"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Invoice updated */}
-                  {invoice.updatedAt && (
-                    <div className="flex items-start">
-                      <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center">
-                        <Clock size={16} className="text-emerald-600" />
+                  {buildInvoiceTimeline(invoice, incentives.flatMap((g) => g.events || [])).map((ev) => (
+                    <div key={ev.key} className="flex items-start">
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${ev.bg}`}>
+                        <ev.icon size={16} className={ev.color} />
                       </div>
                       <div className="ml-4">
-                        <h3 className="text-slate-700">
-                          Invoice updated
-                        </h3>
+                        <h3 className="text-slate-700">{ev.title}</h3>
                         <p className="text-base text-slate-600 mt-1">
-                          {new Date(invoice.updatedAt).toLocaleString()}
+                          {ev.by ? `by ${ev.by} · ` : ""}
+                          {ev.at ? new Date(ev.at).toLocaleString() : "N/A"}
                         </p>
                       </div>
                     </div>
-                  )}
-
-                  {/* Email sent */}
-                  {invoice.emailSentAt && (
-                    <div className="flex items-start">
-                      <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                        <Mail size={16} className="text-purple-600" />
-                      </div>
-                      <div className="ml-4">
-                        <h3 className="text-slate-700">
-                          Invoice email sent
-                        </h3>
-                        <p className="text-base text-slate-600 mt-1">
-                          {new Date(invoice.emailSentAt).toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                  ))}
                 </div>
               </div>
             )}
@@ -582,6 +652,59 @@ const InvoiceView = () => {
                 <p className="text-sm text-slate-500">Not assigned</p>
               )}
             </div>
+
+            {canEarn && (
+              <div className="bg-emerald-50 rounded-xl border border-emerald-200 p-4 text-sm text-emerald-900 flex items-start gap-2">
+                <BadgePercent size={18} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+                <span>
+                  <b>{incentiveMoney(canEarn.currency, canEarn.amount)}</b> is yours when this invoice is fully paid ({canEarn.percentage}%)
+                </span>
+              </div>
+            )}
+
+            {/* Sales incentive (read-only) — created automatically when the invoice is paid */}
+            {incentives.length > 0 && (
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <h3 className="text-slate-700 flex items-center gap-2 mb-3">
+                  <BadgePercent size={18} className="text-emerald-600" /> Sales Incentive
+                </h3>
+                <ul className="space-y-3">
+                  {incentives.map((g) => {
+                    const st = INCENTIVE_STATUS[g.status] || INCENTIVE_STATUS.pending;
+                    return (
+                      <li key={g._id} className="text-sm">
+                        <div className="flex justify-between items-center gap-2">
+                          <span className="text-slate-900 font-medium truncate">
+                            {[g.salesPerson?.firstName, g.salesPerson?.lastName].filter(Boolean).join(" ") || "Sales person"}
+                          </span>
+                          <span className={`text-xs px-2 py-0.5 rounded-full ${st.badge}`}>{st.label}</span>
+                        </div>
+                        <div className="flex justify-between gap-2 mt-1">
+                          <span className="text-xs text-slate-500">{g.percentage}% of invoice total</span>
+                          <span className="text-emerald-700 font-semibold whitespace-nowrap">
+                            {incentiveMoney(g.tenantCurrency, g.tenantAmount)}
+                          </span>
+                        </div>
+                        {g.status === "paid" && g.payment && (
+                          <div className="text-xs text-slate-500 mt-1">
+                            Paid {fmtDate(g.payment.paidOn)} · {paymentLabel(g.payment)}
+                          </div>
+                        )}
+                        {g.needsReview && (
+                          <div className="text-xs text-red-600 mt-1">Needs review — {g.reviewReason}</div>
+                        )}
+                        <Link
+                          to={`/incentives/${g._id}`}
+                          className="inline-block mt-2 text-xs font-medium text-blue-600 hover:text-blue-800"
+                        >
+                          View incentive →
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       </div>

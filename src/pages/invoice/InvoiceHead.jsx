@@ -27,6 +27,41 @@ import "react-toastify/dist/ReactToastify.css";
 import { useNavigate, useSearchParams, useParams, useLocation } from "react-router-dom";
 import { Receipt, CheckCircle, Clock, FileText, Trash2, List, LayoutGrid, Download, Filter, ChevronDown, Eye, Plus, Calendar, X } from "lucide-react";
 import InvoicePipelineView from "./InvoicePipelineView";
+import { BadgePercent } from "lucide-react";
+import {
+  INCENTIVE_STATUS, INCENTIVE_CHANGED_EVENT, incentiveApi, money as incentiveMoney, canSeeIncentives,
+} from "../incentives/incentiveUtils";
+
+// Small icon left of the invoice number: this paid invoice has a sales
+// incentive. Colour follows its stage (pending amber, paid green, ...);
+// hover shows who, how much and the stage. Cancelled ones show nothing.
+const IncentiveIndicator = ({ incentive }) => {
+  if (!incentive || incentive.status === "cancelled") return null;
+  const st = INCENTIVE_STATUS[incentive.status] || INCENTIVE_STATUS.pending;
+  return (
+    <span
+      className={`inline-flex items-center justify-center w-5 h-5 rounded-full ${st.badge} ${incentive.needsReview ? "ring-2 ring-red-400" : ""}`}
+      title={`Incentive ${st.label}: ${incentiveMoney(incentive.tenantCurrency, incentive.tenantAmount)} (${incentive.percentage}%)${incentive.salesPerson ? ` — ${incentive.salesPerson}` : ""}${incentive.needsReview ? " · needs review" : ""}`}
+    >
+      <BadgePercent className="w-3.5 h-3.5" />
+    </span>
+  );
+};
+
+// Action-menu entry → opens the incentive in the Incentives module
+const IncentiveMenuItem = ({ incentive, onOpen }) => {
+  if (!incentive) return null;
+  const st = INCENTIVE_STATUS[incentive.status] || INCENTIVE_STATUS.pending;
+  return (
+    <button className="block w-full text-left px-4 py-2 text-sm hover:bg-emerald-50 border-t" onClick={onOpen}>
+      <span className="flex items-center gap-1.5 text-emerald-700">
+        <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
+        View incentive · {incentiveMoney(incentive.tenantCurrency, incentive.tenantAmount)}
+      </span>
+      <span className="block text-xs text-gray-400 ml-3">{st.label}</span>
+    </button>
+  );
+};
 import { exportRowsToExcel } from "../../utils/excelImportExport";
 
 const INVOICE_EXPORT_COLUMNS = [
@@ -84,6 +119,7 @@ const InvoiceHead = () => {
   const [showFilters, setShowFilters] = useState(searchParams.get("showFilters") === "true");
   const [dateFilter, setDateFilter] = useState(() => searchParams.get("startDate") || "");
   const [invoices, setInvoices] = useState([]);
+  const [invoicesLoaded, setInvoicesLoaded] = useState(false);
   const [filteredInvoices, setFilteredInvoices] = useState([]);
   const [statsInvoices, setStatsInvoices] = useState([]);
   const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
@@ -144,6 +180,7 @@ const InvoiceHead = () => {
 
       const data = response.data.invoices || response.data;
       setInvoices(data);
+      setInvoicesLoaded(true);
       // filteredInvoices will be set by applyFilters via its useEffect
     } catch (error) {
       toast.error("Error fetching invoices!");
@@ -155,6 +192,45 @@ const InvoiceHead = () => {
   useEffect(() => {
     fetchInvoices();
   }, [refreshTrigger]);
+
+  // Sales incentives (own module): invoiceId → { status, amount, ... } for the
+  // list icon + action menu. Re-read whenever the invoice list reloads (an
+  // invoice just marked paid gets its incentive) or an incentive changes.
+  const showIncentiveInfo = canSeeIncentives();
+  const [incentiveByInvoice, setIncentiveByInvoice] = useState({});
+  useEffect(() => {
+    if (!showIncentiveInfo) return;
+    let cancelled = false;
+    incentiveApi("get", "/invoice-map")
+      .then((m) => { if (!cancelled) setIncentiveByInvoice(m || {}); })
+      .catch(() => { if (!cancelled) setIncentiveByInvoice({}); });
+    return () => { cancelled = true; };
+  }, [showIncentiveInfo, invoices]);
+  // ?waiting=1 (from the sales person's "Waiting on client payment"): only the
+  // invoices behind that amount. null = still loading.
+  const waitingOnly = searchParams.get("waiting") === "1" && showIncentiveInfo;
+  const [waitingIds, setWaitingIds] = useState(null);
+  useEffect(() => {
+    if (!waitingOnly) return;
+    let cancelled = false;
+    incentiveApi("get", "/potential")
+      .then((p) => { if (!cancelled) setWaitingIds(new Set((p.invoices || []).map((i) => String(i._id)))); })
+      .catch(() => {
+        if (cancelled) return;
+        setWaitingIds(new Set());
+        toast.error("Could not load the invoices waiting on payment");
+      });
+    return () => { cancelled = true; };
+  }, [waitingOnly, invoices]);
+  // Same rule as the Invoices list: only invoices assigned to / created by the user are in it
+  const waitingHidden = waitingOnly && waitingIds && invoicesLoaded
+    ? [...waitingIds].filter((wid) => !invoices.some((inv) => String(inv._id) === wid)).length
+    : 0;
+  useEffect(() => {
+    const onChanged = () => setRefreshTrigger((prev) => prev + 1);
+    window.addEventListener(INCENTIVE_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(INCENTIVE_CHANGED_EVENT, onChanged);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -207,7 +283,7 @@ const InvoiceHead = () => {
   useEffect(() => {
     applyFilters();
     setCurrentPage(1);
-  }, [searchTerm, dateFilter, filterAssignTo, filterStatus, filterMethod, invoices, statusFilter]);
+  }, [searchTerm, dateFilter, filterAssignTo, filterStatus, filterMethod, invoices, statusFilter, waitingOnly, waitingIds]);
 
   // ─── Summary stats computed from statsInvoices (all statuses) ─────────────
   useEffect(() => {
@@ -295,6 +371,10 @@ const InvoiceHead = () => {
   /* ── Apply Filters Function ─────────────────────── */
   const applyFilters = () => {
     let filtered = [...invoices];
+
+    if (waitingOnly) {
+      filtered = filtered.filter((inv) => waitingIds?.has(String(inv._id)));
+    }
 
     if (searchTerm) {
       filtered = filtered.filter((inv) =>
@@ -984,6 +1064,21 @@ const InvoiceHead = () => {
 
       </div>
 
+      {waitingOnly && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 flex flex-wrap justify-between items-center gap-2">
+          <span className="text-sm text-blue-800">
+            Showing only invoices <strong>waiting on client payment</strong> that will earn you an incentive
+            {waitingHidden > 0 && `. ${waitingHidden} more ${waitingHidden === 1 ? "is" : "are"} assigned to someone else, so not listed here.`}
+          </span>
+          <button
+            onClick={() => navigate(`/${tenantSlug}/invoices`)}
+            className="text-sm text-blue-700 hover:text-blue-900 font-medium px-3 py-1 rounded-md hover:bg-blue-100 transition-colors"
+          >
+            Show all invoices
+          </button>
+        </div>
+      )}
+
       {statusFilter === "pending" && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4 flex justify-between items-center">
           <div className="flex items-center gap-2">
@@ -1074,12 +1169,18 @@ const InvoiceHead = () => {
                       />
                     </td>
                     <td className="px-6 py-4">
-                      <button
-                        onClick={() => handleInvoiceClick(invoice._id)}
-                        className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
-                      >
-                        {invoice.invoicenumber}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {/* fixed-width slot keeps invoice numbers lined up */}
+                        <span className="w-5 flex-shrink-0">
+                          <IncentiveIndicator incentive={incentiveByInvoice[invoice._id]} />
+                        </span>
+                        <button
+                          onClick={() => handleInvoiceClick(invoice._id)}
+                          className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
+                        >
+                          {invoice.invoicenumber}
+                        </button>
+                      </div>
                     </td>
                     <td className="px-6 py-4">
                       {invoice.items?.[0]?.deal?.dealName || "N/A"}
@@ -1193,6 +1294,13 @@ const InvoiceHead = () => {
                               >
                                 Edit
                               </button>
+                            )}
+                            {/* Sales incentive — paid invoices only */}
+                            {incentiveByInvoice[invoice._id] && (
+                              <IncentiveMenuItem
+                                incentive={incentiveByInvoice[invoice._id]}
+                                onOpen={() => { setOpenIndex(null); navigate(`/${tenantSlug}/incentives/${incentiveByInvoice[invoice._id]._id}`); }}
+                              />
                             )}
                             <button
                               className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"

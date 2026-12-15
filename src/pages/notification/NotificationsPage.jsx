@@ -411,6 +411,9 @@ export default function NotificationsPage() {
                       handleMarkRead(n._id);
                       const path = tenantSlug ? `/${tenantSlug}/createleads` : "/createleads";
                       navigate(path, { state: { contactFormData: n.meta } });
+                    } else if (n.meta?.incentiveId) {
+                      handleMarkRead(n._id);
+                      navigate(tenantSlug ? `/${tenantSlug}/incentives/${n.meta.incentiveId}` : `/incentives/${n.meta.incentiveId}`);
                     } else if (n.type === "invoice" && n.meta?.invoiceId) {
                       handleMarkRead(n._id);
                       const path = tenantSlug ? `/${tenantSlug}/invoices/${n.meta.invoiceId}` : `/invoices/${n.meta.invoiceId}`;

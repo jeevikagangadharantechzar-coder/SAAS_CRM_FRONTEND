@@ -21,6 +21,7 @@ import {
   Package,
   PlusCircle,
   Eye,
+  Percent,
 } from "react-feather";
 
 // One entry per sidebar nav item — kept in sync with sidebar.jsx's
@@ -55,6 +56,9 @@ export const permissionGroups = [
       { key: "invoices", label: "Invoices", icon: FileText },
       { key: "create_invoice", label: "Create Invoice", icon: PlusCircle },
       { key: "invoices_view_all", label: "View All Invoices", icon: Eye },
+      // Sales Incentives module: see all incentives + analysis, change stages,
+      // record payouts (e.g. for Finance). Sales users see their own without it.
+      { key: "incentives", label: "Manage Incentives", icon: Percent },
       { key: "proposal", label: "Proposal", icon: Edit },
     ],
   },

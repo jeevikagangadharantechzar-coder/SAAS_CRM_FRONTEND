@@ -14,7 +14,7 @@ const SOURCES = [
   "Website", "Referral", "Phone", "Other",
 ];
 
-const STATUSES = ["Hot", "Warm", "Cold", "Junk"];
+const STATUSES = ["New", "Hot", "Warm", "Cold", "Junk"];
 
 export default function CreateLeadFromWhatsAppModal({ isOpen, onClose, contact, onLeadCreated }) {
   const [form, setForm] = useState({
@@ -24,7 +24,7 @@ export default function CreateLeadFromWhatsAppModal({ isOpen, onClose, contact, 
     companyName: "",
     requirement: "",
     source:      "WhatsApp",
-    status:      "Cold",
+    status:      "New",
   });
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
@@ -56,7 +56,7 @@ export default function CreateLeadFromWhatsAppModal({ isOpen, onClose, contact, 
         companyName: form.companyName.trim() || undefined,
         requirement: form.requirement.trim() || undefined,
         source:      form.source,
-        status:      "Cold",
+        status:      form.status,
       });
 
       const lead = data.lead || data;

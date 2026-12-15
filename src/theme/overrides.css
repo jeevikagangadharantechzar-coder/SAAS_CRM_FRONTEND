@@ -74,6 +74,9 @@
 :where(html.dark) .hover\:bg-slate-900\/70:hover {
   background-color: color-mix(in srgb, #0A0A0A 70%, transparent);
 }
+:where(html.dark) .border-gray-900 {
+  border-color: var(--theme-border-strong);
+}
 
 /* ---- neutral light text stays light ------------------------------------ */
 :where(html.dark) .text-slate-100 {

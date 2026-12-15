@@ -53,6 +53,8 @@ import SendProposal from "./pages/proposal/SendProposal";
 import DraftsPage from "./pages/proposal/DraftsPage";
 import InvoiceHead from "./pages/invoice/InvoiceHead";
 import InvoiceView from "./pages/invoice/InvoiceView";
+import IncentivesList from "./pages/incentives/IncentivesList";
+import IncentiveDetail from "./pages/incentives/IncentiveDetail";
 import ScheduleView from "./pages/Schedule/ScheduleView";
 import Activity from "./pages/activityList/Activity";
 import UserManagement from "./pages/useroles/UserManagement";
@@ -343,6 +345,14 @@ function App() {
                         <Route path="invoices/:id" element={<InvoiceView />} />
                       </Route>
 
+                      {/* SALES INCENTIVES — own module (no "invoices" permission needed:
+                          sales persons see their own, managers their team, the
+                          "incentives" permission everything). The page itself checks access. */}
+                      <Route element={<PrivateRoute planFeature="invoices" />}>
+                        <Route path="incentives" element={<IncentivesList />} />
+                        <Route path="incentives/:id" element={<IncentiveDetail />} />
+                      </Route>
+
                       <Route element={<PrivateRoute permission="schedule_view" planFeature="schedule_view" />}>
                         <Route path="schedule" element={<ScheduleView />} />
                       </Route>
@@ -452,6 +462,8 @@ function App() {
                     <Route path="/proposal/view/:id" element={<div />} />
                     <Route path="/invoices" element={<div />} />
                     <Route path="/invoices/:id" element={<div />} />
+                    <Route path="/incentives" element={<div />} />
+                    <Route path="/incentives/:id" element={<div />} />
                     <Route path="/calendar" element={<div />} />
                     <Route path="/schedule" element={<div />} />
                     <Route path="/list" element={<div />} />
