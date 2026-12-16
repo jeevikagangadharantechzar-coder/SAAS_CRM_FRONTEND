@@ -248,7 +248,9 @@ const InvoiceHead = () => {
 
     // If moving to or between paid statuses, or any status that requires manual amount entry
     if (newStatus === "paid" || newStatus === "partially_paid" || currentInvoice.status === "paid" || currentInvoice.status === "partially_paid") {
-      setEditingInvoice({ ...currentInvoice, status: newStatus });
+      // `status` must stay the saved one — the modal uses it to know whether the
+      // invoice is already paid (locked) or still needs an amount entered
+      setEditingInvoice({ ...currentInvoice, pendingStatus: newStatus });
       openModal();
       return;
     }

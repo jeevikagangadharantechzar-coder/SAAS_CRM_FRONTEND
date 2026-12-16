@@ -14,6 +14,7 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { INDIAN_STATES, GST_SLABS } from "../../constants/indianStates";
 import { validateForm, showValidationToast, requiredFields, requiredString } from "../../utils/formValidation";
+import { INVOICE_TYPES, defaultInvoiceType, normalizeInvoiceType, invoiceTypeAfterStatusChange } from "./invoiceType";
 
 const invoiceRequiredSchema = requiredFields({
   assignTo: requiredString("Sales user"),
@@ -64,9 +65,6 @@ const sanitizeDiscountInput = (raw, discountType, price) => {
   return cleaned;
 };
 
-// Document title printed in the PDF header — label only, same format for all
-const INVOICE_TYPES = ["Invoice", "Performa Invoice", "Credit Note", "Service Invoice"];
-
 const EMPTY_INVOICE_DATA = {
   assignTo: "",
   issueDate: "",
@@ -80,7 +78,7 @@ const EMPTY_INVOICE_DATA = {
   discountValue: 0,
   note: "",
   currency: "INR",
-  invoiceType: "Invoice",
+  invoiceType: defaultInvoiceType("unpaid"),
   clientName: "",
   clientEmail: "",
   clientPhone: "",
@@ -116,10 +114,20 @@ const parseMMDDYYYY = (value) => {
   return mm && dd && yyyy ? new Date(yyyy, mm - 1, dd) : null;
 };
 
+// Same result as picking `status` in the form's dropdown, incl. the invoice type
+const withStatus = (data, status) => ({
+  ...data,
+  status,
+  invoiceType: invoiceTypeAfterStatusChange(data.invoiceType, data.status, status),
+});
+
 const readDraft = (key) => {
   try {
     const draft = JSON.parse(localStorage.getItem(key) || "null");
-    return draft?.invoiceData ? { ...draft, invoiceData: { ...EMPTY_INVOICE_DATA, ...draft.invoiceData } } : null;
+    if (!draft?.invoiceData) return null;
+    const invoiceData = { ...EMPTY_INVOICE_DATA, ...draft.invoiceData };
+    invoiceData.invoiceType = normalizeInvoiceType(invoiceData.invoiceType, invoiceData.status);
+    return { ...draft, invoiceData };
   } catch {
     return null;
   }
@@ -229,7 +237,7 @@ const InvoiceModal = ({ onInvoiceSaved, editingInvoice, presetDeal }) => {
         discountValue: editingInvoice.discountValue || 0,
         note: editingInvoice.note || "",
         currency: editingInvoice.currency || "INR",
-        invoiceType: editingInvoice.invoiceType || "Invoice",
+        invoiceType: normalizeInvoiceType(editingInvoice.invoiceType, editingInvoice.status),
         clientName: editingInvoice.clientName || "",
         clientEmail: editingInvoice.clientEmail || "",
         clientPhone: editingInvoice.clientPhone || "",
@@ -238,6 +246,8 @@ const InvoiceModal = ({ onInvoiceSaved, editingInvoice, presetDeal }) => {
         poNumber: editingInvoice.poNumber || "",
         clientState: editingInvoice.clientState || "",
       };
+      // Dragged to another status in the pipeline view — preselect it, not saved yet
+      if (editingInvoice.pendingStatus) invoiceFields = withStatus(invoiceFields, editingInvoice.pendingStatus);
       issueObj = issue.obj;
       dueObj = due.obj;
       customFieldsInit = (editingInvoice.customFields || []).map((f) => ({ ...f }));
@@ -268,6 +278,8 @@ const InvoiceModal = ({ onInvoiceSaved, editingInvoice, presetDeal }) => {
 
     const draft = isOpen ? readDraft(draftKey) : null;
     if (draft) {
+      // The status just dragged to wins over the one in an older draft
+      if (editingInvoice?.pendingStatus) draft.invoiceData = withStatus(draft.invoiceData, editingInvoice.pendingStatus);
       applyForm(
         { ...base, ...draft },
         parseMMDDYYYY(draft.invoiceData.issueDate),
@@ -423,6 +435,13 @@ setSalesUsers(response.data.users);
         ...prev,
         discountValue: sanitizeDiscountInput(value, prev.discountType, prev.price),
       }));
+      return;
+    }
+
+    // Marking it Paid turns a Performa Invoice into a Service Invoice — the type
+    // dropdown stays editable, so it can still be changed by hand afterwards
+    if (name === "status") {
+      setInvoiceData((prev) => withStatus(prev, value));
       return;
     }
 
