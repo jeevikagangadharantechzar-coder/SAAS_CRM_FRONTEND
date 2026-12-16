@@ -31,6 +31,9 @@ export const money = (currency, n) =>
     maximumFractionDigits: 2,
   })}`;
 
+/** Incentives made before tax was left out were taken from the total with tax. */
+export const taxText = (inc) => (inc?.taxExcluded ? "without tax" : "with tax");
+
 export const personName = (p) =>
   (p && typeof p === "object" ? [p.firstName, p.lastName].filter(Boolean).join(" ") : "") || p?.email || "—";
 
@@ -44,6 +47,22 @@ export const daysToPayText = (r) => {
   const n = daysToPay(r);
   return n === null ? "" : n === 0 ? "Same day" : `After ${n} day${n !== 1 ? "s" : ""}`;
 };
+
+/** "2026-12" → "December 2026" */
+export const monthLabel = (m) => {
+  const [y, mo] = String(m || "").split("-").map(Number);
+  return y && mo ? new Date(y, mo - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
+};
+/** A manager's month can hold invoices with different % (the % was changed meanwhile). */
+export const percentText = (list) => (list?.length ? list.map((p) => `${p}%`).join(", ") : "-");
+/** Stage badge of a manager's month; the month that is still going on is "Running". */
+export const managerStage = (r) => (r.running ? { label: "Running", badge: "bg-blue-100 text-blue-700" } : INCENTIVE_STATUS[r.status] || INCENTIVE_STATUS.pending);
+/** A manager's month in the shape the stage / payment dialogs work with. */
+export const managerDialogRow = (r) => ({
+  _id: r._id, status: r.status, payment: r.payment, salesPerson: r.manager, tenantCurrency: r.currency, tenantAmount: r.amount,
+  percentLabel: percentText(r.percentages), who: "manager",
+  about: `${monthLabel(r.month)} · ${r.invoiceCount} invoice${r.invoiceCount !== 1 ? "s" : ""}`,
+});
 
 export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString() : "—");
 

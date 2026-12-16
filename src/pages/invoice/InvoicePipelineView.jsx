@@ -189,7 +189,7 @@ function InvoiceCard({
   const [{ isDragging }, dragRef] = useDrag({
     type: ItemTypes.INVOICE,
     item: { id: invoice._id, from: stageId },
-    canDrag: invoice.status !== "paid",
+    canDrag: invoice.status !== "paid" && !invoice.readOnly,
     collect: (monitor) => ({ isDragging: monitor.isDragging() }),
   });
 
@@ -212,7 +212,7 @@ function InvoiceCard({
   return (
     <div
       ref={dragRef}
-      className="border border-gray-200 p-3 rounded-xl shadow-sm bg-white hover:shadow-md transition-shadow relative cursor-move"
+      className={`border border-gray-200 p-3 rounded-xl shadow-sm bg-white hover:shadow-md transition-shadow relative ${invoice.readOnly ? "" : "cursor-move"}`}
       style={{ opacity: isDragging ? 0.5 : 1 }}
     >
       <div className="absolute top-2 right-2" ref={menuRef}>
@@ -230,12 +230,12 @@ function InvoiceCard({
             >
               View Invoice
             </Link>
-            <button
+            {!invoice.readOnly && <button
               className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
               onClick={(e) => { e.stopPropagation(); setMenuOpen(false); handleSendEmail(invoice._id); }}
             >
               Send to Email
-            </button>
+            </button>}
             <button
               className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
               onClick={(e) => { e.stopPropagation(); setMenuOpen(false); handlePreview(invoice); }}
@@ -248,7 +248,7 @@ function InvoiceCard({
             >
               Download
             </button>
-            {invoice.status !== "paid" && (
+            {invoice.status !== "paid" && !invoice.readOnly && (
               <button
                 className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
                 onClick={(e) => { e.stopPropagation(); setMenuOpen(false); handleEdit(invoice); }}
@@ -256,12 +256,12 @@ function InvoiceCard({
                 Edit
               </button>
             )}
-            <button
+            {!invoice.readOnly && <button
               className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
               onClick={(e) => { e.stopPropagation(); setMenuOpen(false); confirmDelete(invoice); }}
             >
               Delete
-            </button>
+            </button>}
           </div>
         )}
       </div>

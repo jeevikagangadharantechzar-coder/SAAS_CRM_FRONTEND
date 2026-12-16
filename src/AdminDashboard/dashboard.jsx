@@ -35,7 +35,7 @@ import { canSeeIncentives, canManageIncentives, isManagerRoleUser } from "../pag
 // Sales Incentives card: "incentives" permission → everyone's, team manager →
 // team's, Sales → own. Other roles don't get the card.
 const incentiveCardTitle = () =>
-  canManageIncentives() ? "Sales Incentives" : isManagerRoleUser() ? "Team Incentives" : "My Incentives";
+  canManageIncentives() ? "Sales Incentives" : isManagerRoleUser() ? "My Incentive" : "My Incentives";
 
 
 const API_URL = import.meta.env.VITE_API_URL;

@@ -55,6 +55,7 @@ import InvoiceHead from "./pages/invoice/InvoiceHead";
 import InvoiceView from "./pages/invoice/InvoiceView";
 import IncentivesList from "./pages/incentives/IncentivesList";
 import IncentiveDetail from "./pages/incentives/IncentiveDetail";
+import ManagerIncentiveDetail from "./pages/incentives/ManagerIncentiveDetail";
 import ScheduleView from "./pages/Schedule/ScheduleView";
 import Activity from "./pages/activityList/Activity";
 import UserManagement from "./pages/useroles/UserManagement";
@@ -351,6 +352,7 @@ function App() {
                       <Route element={<PrivateRoute planFeature="invoices" />}>
                         <Route path="incentives" element={<IncentivesList />} />
                         <Route path="incentives/:id" element={<IncentiveDetail />} />
+                        <Route path="incentives/managers/:id" element={<ManagerIncentiveDetail />} />
                       </Route>
 
                       <Route element={<PrivateRoute permission="schedule_view" planFeature="schedule_view" />}>
@@ -464,6 +466,7 @@ function App() {
                     <Route path="/invoices/:id" element={<div />} />
                     <Route path="/incentives" element={<div />} />
                     <Route path="/incentives/:id" element={<div />} />
+                    <Route path="/incentives/managers/:id" element={<div />} />
                     <Route path="/calendar" element={<div />} />
                     <Route path="/schedule" element={<div />} />
                     <Route path="/list" element={<div />} />

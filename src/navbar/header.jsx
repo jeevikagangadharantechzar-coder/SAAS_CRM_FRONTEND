@@ -231,6 +231,7 @@ const Navbar = ({ toggleSidebar }) => {
     }
     // Sales incentive (created / paid / rejected / needs review) → the incentive itself
     if (n.meta?.incentiveId) return { path: `incentives/${n.meta.incentiveId}` };
+    if (n.meta?.managerIncentiveId) return { path: `incentives/managers/${n.meta.managerIncentiveId}` };
     if (n.meta?.invoiceId) return { path: `invoices/${n.meta.invoiceId}` };
     if (n.meta?.proposalId) return { path: `proposal/view/${n.meta.proposalId}` };
     if (n.meta?.dealId && !n.meta?.taskId) return { path: `Pipelineview/${n.meta.dealId}` };

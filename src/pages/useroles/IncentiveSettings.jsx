@@ -1,4 +1,5 @@
-// Users & Roles → "Incentives" tab (Admin only).
+// Users & Roles → "Incentives" tab (Admin only): a switch between the sales
+// persons (below) and the sales managers (ManagerIncentiveSettings).
 //
 // Company incentive %: the default every Sales user gets on a paid invoice.
 // When changing it, the Admin picks who it applies to:
@@ -10,7 +11,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import { BadgePercent, CheckCircle, ChevronLeft, ChevronRight, Info, Mail, RotateCcw, Search, Users, XCircle } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { incentiveApi } from "../incentives/incentiveUtils";
+import ManagerIncentiveSettings from "./ManagerIncentiveSettings";
 
 const APPLY_OPTIONS = [
   { value: "following", label: "Following company %", hint: "Sales persons with a custom % keep it." },
@@ -25,8 +28,31 @@ const INPUT = "border border-gray-300 rounded-lg text-sm focus:outline-none focu
 const CHECK = "h-4 w-4 accent-[#d8b75a] cursor-pointer align-middle";
 const validPct = (v) => v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100;
 
+const VIEWS = [{ key: "sales", label: "Sales Person" }, { key: "managers", label: "Sales Manager" }];
+
 /** `avatarOf(userId)` gives the photo already loaded for the Users tab. */
-export default function IncentiveSettings({ avatarOf, defaultAvatar }) {
+export default function IncentiveSettings(props) {
+  const [params] = useSearchParams();
+  const [view, setView] = useState(params.get("for") === "managers" ? "managers" : "sales");
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-center">
+        <div className="inline-flex gap-1 bg-gray-100 border border-gray-200 rounded-lg p-1" role="group" aria-label="Whose incentive %">
+          {VIEWS.map((v) => (
+            <button key={v.key} type="button" onClick={() => setView(v.key)} aria-pressed={view === v.key}
+              className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                view === v.key ? "bg-white shadow-sm text-[#7a5b10] dark:text-[#dcc587]" : "text-gray-500 hover:text-gray-700"}`}>
+              {v.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {view === "managers" ? <ManagerIncentiveSettings {...props} /> : <SalesIncentiveSettings {...props} />}
+    </div>
+  );
+}
+
+function SalesIncentiveSettings({ avatarOf, defaultAvatar }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -181,7 +207,7 @@ export default function IncentiveSettings({ avatarOf, defaultAvatar }) {
         <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-sm text-gray-600 flex items-start gap-2">
             <Info size={16} className="mt-0.5 shrink-0 text-gray-400" />
-            <span>The % is taken from the invoice total with tax, in {data.currency}. Incentives already created do not change.</span>
+            <span>The % is taken from the invoice amount without tax, in {data.currency}. Incentives already created do not change.</span>
           </p>
           <button onClick={saveCompany} disabled={savingCompany || (picking && selected.size === 0)}
             className="px-4 py-2 bg-[#d8b75a]/25 text-[#7a5b10] dark:text-[#dcc587] border border-[#d8b75a]/60 rounded-lg hover:bg-[#d8b75a]/40 transition-colors text-sm font-medium whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">

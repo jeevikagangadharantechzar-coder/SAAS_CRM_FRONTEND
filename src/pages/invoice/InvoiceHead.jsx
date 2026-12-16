@@ -459,17 +459,20 @@ const InvoiceHead = () => {
       prev.includes(id) ? prev.filter((inv) => inv !== id) : [...prev, id]
     );
 
+  // Invoices a team manager may only view can't be selected (select = delete)
+  const selectableInvoices = filteredInvoices.filter((inv) => !inv.readOnly);
+
   const handleSelectAll = (e) => {
     if (e.target.checked) {
-      setSelectedInvoices(filteredInvoices.map((inv) => inv._id));
+      setSelectedInvoices(selectableInvoices.map((inv) => inv._id));
     } else {
       setSelectedInvoices([]);
     }
   };
 
   const isAllSelected =
-    filteredInvoices.length > 0 &&
-    filteredInvoices.every((inv) => selectedInvoices.includes(inv._id));
+    selectableInvoices.length > 0 &&
+    selectableInvoices.every((inv) => selectedInvoices.includes(inv._id));
 
   const handleBulkDelete = () => {
     if (!selectedInvoices.length) return toast.info("Select invoices to delete");
@@ -1135,6 +1138,7 @@ const InvoiceHead = () => {
                   <th className="px-4 py-3">
                     <input
                       type="checkbox"
+                      className={selectableInvoices.length === 0 && filteredInvoices.length > 0 ? "hidden" : ""}
                       onChange={handleSelectAll}
                       checked={isAllSelected}
                       ref={(input) => {
@@ -1162,11 +1166,11 @@ const InvoiceHead = () => {
                 {paginatedInvoices.map((invoice, index) => (
                   <tr key={invoice._id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-3">
-                      <input
+                      {!invoice.readOnly && <input
                         type="checkbox"
                         onChange={() => handleCheckboxChange(invoice._id)}
                         checked={selectedInvoices.includes(invoice._id)}
-                      />
+                      />}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
@@ -1269,12 +1273,12 @@ const InvoiceHead = () => {
                               minWidth: "8rem",
                             }}
                           >
-                            <button
+                            {!invoice.readOnly && <button
                               className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
                               onClick={() => handleSendEmail(invoice._id)}
                             >
                               Send to Email
-                            </button>
+                            </button>}
                             <button
                               className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
                               onClick={() => { setOpenIndex(null); setPreviewInvoice(invoice); }}
@@ -1287,7 +1291,7 @@ const InvoiceHead = () => {
                             >
                               Download
                             </button>
-                            {invoice.status !== "paid" && (
+                            {invoice.status !== "paid" && !invoice.readOnly && (
                               <button
                                 className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
                                 onClick={() => handleEdit(invoice)}
@@ -1302,12 +1306,12 @@ const InvoiceHead = () => {
                                 onOpen={() => { setOpenIndex(null); navigate(`/${tenantSlug}/incentives/${incentiveByInvoice[invoice._id]._id}`); }}
                               />
                             )}
-                            <button
+                            {!invoice.readOnly && <button
                               className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
                               onClick={() => confirmDelete(invoice)}
                             >
                               Delete
-                            </button>
+                            </button>}
                           </div>,
                           document.body
                         )}

@@ -6069,6 +6069,8 @@ function Pipeline_modal_view() {
                       <div
                         key={inv._id}
                         onClick={() => {
+                          // A team manager can only view it: open its page, not the edit form
+                          if (inv.readOnly) return navigate(`/${tenantSlug}/invoices/${inv._id}`);
                           setEditingInvoiceForModal(inv);
                           openInvoiceModal();
                         }}
@@ -6090,7 +6092,7 @@ function Pipeline_modal_view() {
                           className="flex items-center gap-2 flex-shrink-0"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <button
+                          {!inv.readOnly && <button
                             onClick={() => handleSendInvoiceEmail(inv._id)}
                             disabled={sendingInvoiceEmailId === inv._id}
                             className="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
@@ -6098,7 +6100,7 @@ function Pipeline_modal_view() {
                             {sendingInvoiceEmailId === inv._id
                               ? "Sending…"
                               : "Send to Email"}
-                          </button>
+                          </button>}
                           <span
                             className={`text-xs font-medium px-2.5 py-1 rounded-full capitalize ${
                               inv.status === "paid"

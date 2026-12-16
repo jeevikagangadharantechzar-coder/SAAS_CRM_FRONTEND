@@ -414,6 +414,9 @@ export default function NotificationsPage() {
                     } else if (n.meta?.incentiveId) {
                       handleMarkRead(n._id);
                       navigate(tenantSlug ? `/${tenantSlug}/incentives/${n.meta.incentiveId}` : `/incentives/${n.meta.incentiveId}`);
+                    } else if (n.meta?.managerIncentiveId) {
+                      handleMarkRead(n._id);
+                      navigate(`${tenantSlug ? `/${tenantSlug}` : ""}/incentives/managers/${n.meta.managerIncentiveId}`);
                     } else if (n.type === "invoice" && n.meta?.invoiceId) {
                       handleMarkRead(n._id);
                       const path = tenantSlug ? `/${tenantSlug}/invoices/${n.meta.invoiceId}` : `/invoices/${n.meta.invoiceId}`;

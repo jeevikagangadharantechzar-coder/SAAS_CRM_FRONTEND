@@ -33,6 +33,7 @@ import {
   fmtDate,
   canSeeIncentives,
   isSalesRoleUser,
+  taxText,
 } from "../incentives/incentiveUtils";
 
 const STATUS_LABEL = { paid: "Paid", unpaid: "Unpaid", partially_paid: "Partially Paid" };
@@ -244,7 +245,7 @@ const InvoiceView = () => {
             >
               <Eye size={16} /> Preview
             </button>
-            {invoice.status !== "paid" && (
+            {invoice.status !== "paid" && !invoice.readOnly && (
               <button
                 onClick={handleEdit}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-blue-600 text-sm font-medium text-white hover:bg-blue-700"
@@ -680,7 +681,7 @@ const InvoiceView = () => {
                           <span className={`text-xs px-2 py-0.5 rounded-full ${st.badge}`}>{st.label}</span>
                         </div>
                         <div className="flex justify-between gap-2 mt-1">
-                          <span className="text-xs text-slate-500">{g.percentage}% of invoice total</span>
+                          <span className="text-xs text-slate-500">{g.percentage}% of invoice amount {taxText(g)}</span>
                           <span className="text-emerald-700 font-semibold whitespace-nowrap">
                             {incentiveMoney(g.tenantCurrency, g.tenantAmount)}
                           </span>

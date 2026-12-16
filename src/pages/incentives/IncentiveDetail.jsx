@@ -7,8 +7,9 @@ import {
 } from "lucide-react";
 import { Skeleton } from "../../components/ui/skeleton";
 import {
-  INCENTIVE_STATUS, INCENTIVE_CHANGED_EVENT, incentiveApi, money, personName, fmtDate, paymentLabel, daysToPay, daysToPayText, canSeeIncentives,
+  INCENTIVE_STATUS, INCENTIVE_CHANGED_EVENT, incentiveApi, money, personName, fmtDate, paymentLabel, daysToPay, daysToPayText, canSeeIncentives, taxText,
 } from "./incentiveUtils";
+import InactiveBadge from "./InactiveBadge";
 import { ChangeStageDialog, EditAmountDialog, EditPaymentDialog } from "./IncentiveDialogs";
 import { Panel } from "./IncentiveParts";
 import { hasRolePermission } from "../../utils/roles";
@@ -138,11 +139,11 @@ export default function IncentiveDetail() {
           <span className="text-green-600">{money(cur, inc.tenantAmount)}</span>
           {foreign && <span className="block text-xs font-normal text-gray-500">{money(inc.currency, inc.amount)} in invoice currency</span>}
         </Fact>
-        <Fact icon={FileText} tone="bg-blue-100 text-blue-600" label="Invoice total">
+        <Fact icon={FileText} tone="bg-blue-100 text-blue-600" label={`Invoice amount (${taxText(inc)})`}>
           {money(cur, inc.tenantBaseAmount)}
           <span className="block text-xs font-normal text-gray-500">{inc.percentage}% goes to the incentive</span>
         </Fact>
-        <Fact icon={User} tone="bg-purple-100 text-purple-600" label="Sales person">{personName(inc.salesPerson)}</Fact>
+        <Fact icon={User} tone="bg-purple-100 text-purple-600" label="Sales person">{personName(inc.salesPerson)}<InactiveBadge user={inc.salesPerson} /></Fact>
       </div>
 
       {inc.needsReview && (
@@ -166,7 +167,7 @@ export default function IncentiveDetail() {
       )}
 
       <div className={`grid grid-cols-1 gap-6 items-start ${inc.canSeeHistory ? "lg:grid-cols-3" : ""}`}>
-        {/* History (not for sales persons) */}
+        {/* History (only for Admin / Finance) */}
         {inc.canSeeHistory && <Panel icon={History} title="History" className="lg:col-span-2">
             <ol className="space-y-4">
               {(inc.history || []).map((h) => {

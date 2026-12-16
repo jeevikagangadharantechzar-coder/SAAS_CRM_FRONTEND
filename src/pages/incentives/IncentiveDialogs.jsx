@@ -11,8 +11,9 @@ import {
 } from "../../components/ui/dialog";
 import { Button } from "../../components/ui/button";
 import {
-  INCENTIVE_STATUS, MANUAL_STATUSES, PAYMENT_METHODS, incentiveApi, money, announceIncentiveChange, personName,
+  INCENTIVE_STATUS, MANUAL_STATUSES, PAYMENT_METHODS, incentiveApi, money, announceIncentiveChange, personName, taxText,
 } from "./incentiveUtils";
+import InactiveBadge from "./InactiveBadge";
 
 const today = () => {
   const d = new Date();
@@ -35,14 +36,14 @@ function Summary({ incentive }) {
   return (
     <div className="rounded-lg border bg-gray-50 p-3 text-sm flex justify-between gap-3">
       <div className="min-w-0">
-        <div className="font-medium text-gray-800 truncate">{personName(incentive.salesPerson)}</div>
+        <div className="font-medium text-gray-800 truncate">{personName(incentive.salesPerson)}<InactiveBadge user={incentive.salesPerson} /></div>
         <div className="text-xs text-gray-500 truncate">
-          Invoice #{incentive.invoiceNumber}{incentive.dealName ? ` · ${incentive.dealName}` : ""}
+          {incentive.about || `Invoice #${incentive.invoiceNumber}${incentive.dealName ? ` · ${incentive.dealName}` : ""}`}
         </div>
       </div>
       <div className="text-right whitespace-nowrap">
         <div className="font-semibold text-green-600">{money(incentive.tenantCurrency, incentive.tenantAmount)}</div>
-        <div className="text-xs text-gray-500">{incentive.percentage}%</div>
+        <div className="text-xs text-gray-500">{incentive.percentLabel || `${incentive.percentage}%`}</div>
       </div>
     </div>
   );
@@ -83,7 +84,8 @@ function PaymentFields({ value, onChange }) {
   );
 }
 
-export function ChangeStageDialog({ incentive, open, onClose, onDone, initialStatus }) {
+/** `basePath` "/managers" = a manager's month instead of a sales person's incentive. */
+export function ChangeStageDialog({ incentive, open, onClose, onDone, initialStatus, basePath = "" }) {
   const options = MANUAL_STATUSES.filter((s) => s !== incentive?.status);
   const [status, setStatus] = useState("");
   const [note, setNote] = useState("");
@@ -107,7 +109,7 @@ export function ChangeStageDialog({ incentive, open, onClose, onDone, initialSta
     try {
       const body = { status, note };
       if (status === "paid") body.payment = { ...payment, paidOn: dateForApi(payment.paidOn) };
-      const updated = await incentiveApi("patch", `/${incentive._id}/status`, body);
+      const updated = await incentiveApi("patch", `${basePath}/${incentive._id}/status`, body);
       toast.success(`Incentive moved to ${INCENTIVE_STATUS[status].label}`);
       announceIncentiveChange(incentive._id);
       onDone?.(updated);
@@ -154,7 +156,7 @@ export function ChangeStageDialog({ incentive, open, onClose, onDone, initialSta
           ) : (
             <label className={`${labelCls} block`}>
               {status === "rejected" ? "Reason" : status === "on_hold" ? "Reason for hold" : "Note"}{" "}
-              <span className="text-gray-400 font-normal">(optional{status === "rejected" || status === "on_hold" ? " — the sales person sees it" : ""})</span>
+              <span className="text-gray-400 font-normal">(optional{status === "rejected" || status === "on_hold" ? ` — the ${incentive?.who || "sales person"} sees it` : ""})</span>
               <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className={field} />
             </label>
           )}
@@ -288,7 +290,7 @@ export function EditAmountDialog({ incentive, open, onClose, onDone }) {
         <DialogHeader>
           <DialogTitle>Change incentive amount</DialogTitle>
           <DialogDescription>
-            Invoice total {money(incentive?.tenantCurrency, tBase)}. Only this incentive changes — the sales person's % in Users &amp; Roles stays the same.
+            Invoice amount {money(incentive?.tenantCurrency, tBase)} ({taxText(incentive)}). Only this incentive changes — the sales person's % in Users &amp; Roles stays the same.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -315,7 +317,7 @@ export function EditAmountDialog({ incentive, open, onClose, onDone }) {
             </p>
           )}
           {!valid && value !== "" && (
-            <p className="text-sm text-red-600">{mode === "percentage" ? "Enter 0 to 100" : "Can't be more than the invoice total"}</p>
+            <p className="text-sm text-red-600">{mode === "percentage" ? "Enter 0 to 100" : "Can't be more than the invoice amount"}</p>
           )}
           <label className={`${labelCls} block`}>
             Reason <span className="text-gray-400 font-normal">(optional)</span>
@@ -333,7 +335,7 @@ export function EditAmountDialog({ incentive, open, onClose, onDone }) {
   );
 }
 
-export function EditPaymentDialog({ incentive, open, onClose, onDone }) {
+export function EditPaymentDialog({ incentive, open, onClose, onDone, basePath = "" }) {
   const [payment, setPayment] = useState({ method: "", paidOn: today(), reference: "", notes: "" });
   const [saving, setSaving] = useState(false);
 
@@ -349,7 +351,7 @@ export function EditPaymentDialog({ incentive, open, onClose, onDone }) {
     if (!payment.paidOn) return toast.error("Choose the pay date");
     setSaving(true);
     try {
-      const updated = await incentiveApi("patch", `/${incentive._id}/payment`, { ...payment, paidOn: dateForApi(payment.paidOn) });
+      const updated = await incentiveApi("patch", `${basePath}/${incentive._id}/payment`, { ...payment, paidOn: dateForApi(payment.paidOn) });
       toast.success("Payment details updated");
       announceIncentiveChange(incentive._id);
       onDone?.(updated);

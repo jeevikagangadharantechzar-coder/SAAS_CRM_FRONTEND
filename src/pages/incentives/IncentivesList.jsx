@@ -1,6 +1,6 @@
 // Sales Incentives module — main page.
 //   "incentives" permission (Admin, Finance, ...) → every incentive, can change stages
-//   team manager → their team's, read-only
+//   team manager → only their own monthly incentive (no team members' incentives), read-only
 //   sales person → their own, read-only
 // Incentives are created automatically when an invoice becomes paid.
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -12,11 +12,13 @@ import { toast } from "react-toastify";
 import { Skeleton } from "../../components/ui/skeleton";
 import {
   INCENTIVE_STATUS, PAYMENT_METHODS, INCENTIVE_CHANGED_EVENT, methodLabel, incentiveApi, money, personName, fmtDate, paymentLabel, daysToPayText,
-  canSeeIncentives, isAdminUser, isSalesRoleUser, canOpenInvoices, waitingInvoicesPath,
+  canSeeIncentives, canManageIncentives, isAdminUser, isManagerRoleUser, isSalesRoleUser, canOpenInvoices, waitingInvoicesPath, taxText,
 } from "./incentiveUtils";
+import InactiveBadge from "./InactiveBadge";
 import { exportIncentivesToExcel } from "./exportIncentives";
 import { BulkPayDialog, ChangeStageDialog } from "./IncentiveDialogs";
 import IncentiveAnalysis from "./IncentiveAnalysis";
+import ManagerIncentives from "./ManagerIncentives";
 import { Segmented, StatCard, StatCards } from "./IncentiveParts";
 
 const STATUS_TABS = [
@@ -27,7 +29,6 @@ const STATUS_TABS = [
   { key: "rejected", label: "Rejected" },
   { key: "cancelled", label: "Cancelled" },
 ];
-const PAGE_TABS = [{ key: "list", label: "Incentives" }, { key: "analysis", label: "Analysis" }];
 const PAGE_SIZES = [10, 25, 50, 100];
 const PAGE_SIZE_KEY = "incentives.pageSize"; // the user's choice is remembered on this device
 const savedPageSize = () => {
@@ -41,7 +42,15 @@ export default function IncentivesList() {
   const [params, setParams] = useSearchParams();
   const allowed = canSeeIncentives();
 
-  const tab = params.get("tab") === "analysis" ? "analysis" : "list";
+  // Manager incentives: everyone's for Admin / Finance, their own for a team manager
+  const managersTab = canManageIncentives() ? "Managers" : isManagerRoleUser() ? "My Incentive" : null;
+  const managerOnly = managersTab === "My Incentive"; // nothing else on the page for a team manager
+  const pageTabs = managerOnly ? [{ key: "managers", label: managersTab }] : [
+    { key: "list", label: managersTab ? "Sales Persons" : "Incentives" },
+    ...(managersTab ? [{ key: "managers", label: managersTab }] : []),
+    { key: "analysis", label: "Analysis" },
+  ];
+  const tab = pageTabs.some((t) => t.key === params.get("tab")) ? params.get("tab") : pageTabs[0].key;
   const status = params.get("status") || "all";
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -80,7 +89,7 @@ export default function IncentivesList() {
   useEffect(() => { setSelected(new Map()); }, [status, debounced, from, to, salesPerson, method]);
 
   const load = useCallback(async () => {
-    if (!allowed) return;
+    if (!allowed || managerOnly) return;
     setLoading(true);
     try {
       const d = await incentiveApi("get", "", null, {
@@ -99,17 +108,17 @@ export default function IncentivesList() {
     } finally {
       setLoading(false);
     }
-  }, [allowed, page, pageSize, sort, status, debounced, from, to, salesPerson, method]);
+  }, [allowed, managerOnly, page, pageSize, sort, status, debounced, from, to, salesPerson, method]);
 
   useEffect(() => { load(); }, [load, reload]);
 
   // Sales person filter options (whoever has incentives in scope)
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || managerOnly) return;
     incentiveApi("get", "/analysis")
       .then((a) => setPeople((a.byPerson || []).map((p) => p.salesPerson)))
       .catch(() => setPeople([]));
-  }, [allowed, reload]);
+  }, [allowed, managerOnly, reload]);
 
   // Sales person: what their unpaid invoices will bring once the client pays
   useEffect(() => {
@@ -205,10 +214,11 @@ export default function IncentivesList() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white border-b border-gray-200 px-4 sm:px-6 py-3 shadow-sm rounded-t-lg">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="min-w-0">
-            <h1 className="text-gray-900 flex items-center gap-3"><BadgePercent className="flex-shrink-0" />Sales Incentives</h1>
+            <h1 className="text-gray-900 flex items-center gap-3"><BadgePercent className="flex-shrink-0" />{managerOnly ? "My Incentive" : "Sales Incentives"}</h1>
             <p className="text-base text-slate-600 mt-1">
-              {scope === "own" ? "Your incentives from paid invoices"
-                : scope === "team" ? "Your team's incentives from paid invoices"
+              {managerOnly ? "From all paid invoices of your team, month by month"
+                : tab === "managers" ? "From all paid invoices of the team, month by month"
+                : scope === "own" ? "Your incentives from paid invoices"
                 : "Created automatically when an invoice is paid"}
             </p>
           </div>
@@ -235,7 +245,7 @@ export default function IncentivesList() {
           )}
           {isAdminUser() && (
             <button
-              onClick={() => navigate(`/${tenantSlug}/user&roles?tab=incentives`)}
+              onClick={() => navigate(`/${tenantSlug}/user&roles?tab=incentives${tab === "managers" ? "&for=managers" : ""}`)}
               className="flex items-center gap-2 px-3 py-1.5 text-gray-700 hover:bg-gray-100 rounded-md font-medium text-sm transition-colors border border-gray-200 bg-white"
               title="Company and per-person incentive %"
             >
@@ -252,17 +262,17 @@ export default function IncentivesList() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 mb-6">
-        {PAGE_TABS.map((t) => (
+      {pageTabs.length === 1 ? <div className="mb-6" /> : <div className="flex border-b border-gray-200 mb-6">
+        {pageTabs.map((t) => (
           <button key={t.key} onClick={() => setParam("tab", t.key)} aria-current={tab === t.key ? "page" : undefined}
             className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${
               tab === t.key ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"}`}>
             {t.label}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {tab === "analysis" ? (
+      {tab === "managers" ? <ManagerIncentives /> : tab === "analysis" ? (
         <IncentiveAnalysis
           salesPerson={salesPerson}
           personLabel={personName(people.find((p) => String(p._id) === salesPerson))}
@@ -397,7 +407,7 @@ export default function IncentivesList() {
                     <th className="px-6 py-3">Invoice #</th>
                     <th className="px-6 py-3">Deal</th>
                     {scope !== "own" && <th className="px-6 py-3">Sales Person</th>}
-                    <th className="px-6 py-3">Invoice Total</th>
+                    <th className="px-6 py-3">Invoice Amount</th>
                     <th className="px-6 py-3">%</th>
                     <th className="px-6 py-3">Incentive</th>
                     <th className="px-6 py-3">Stage</th>
@@ -425,8 +435,11 @@ export default function IncentivesList() {
                           <div className="text-xs text-gray-500">Paid {fmtDate(r.invoicePaidAt)}</div>
                         </td>
                         <td className="px-6 py-4 max-w-[200px] truncate">{r.dealName || "N/A"}</td>
-                        {scope !== "own" && <td className="px-6 py-4">{personName(r.salesPerson)}</td>}
-                        <td className="px-6 py-4 font-semibold whitespace-nowrap">{money(r.tenantCurrency, r.tenantBaseAmount)}</td>
+                        {scope !== "own" && <td className="px-6 py-4">{personName(r.salesPerson)}<InactiveBadge user={r.salesPerson} /></td>}
+                        <td className="px-6 py-4 font-semibold whitespace-nowrap">
+                          {money(r.tenantCurrency, r.tenantBaseAmount)}
+                          <div className="text-xs font-normal text-gray-500">{taxText(r)}</div>
+                        </td>
                         <td className="px-6 py-4">{r.percentage}%</td>
                         <td className="px-6 py-4 text-green-600 font-semibold whitespace-nowrap">
                           {money(r.tenantCurrency, r.tenantAmount)}
