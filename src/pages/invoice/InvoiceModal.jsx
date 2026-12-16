@@ -14,7 +14,7 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { INDIAN_STATES, GST_SLABS } from "../../constants/indianStates";
 import { validateForm, showValidationToast, requiredFields, requiredString } from "../../utils/formValidation";
-import { INVOICE_TYPES, defaultInvoiceType, normalizeInvoiceType, invoiceTypeAfterStatusChange } from "./invoiceType";
+import { invoiceTypesFor, resolveInvoiceType } from "./invoiceType";
 
 const invoiceRequiredSchema = requiredFields({
   assignTo: requiredString("Sales user"),
@@ -78,7 +78,7 @@ const EMPTY_INVOICE_DATA = {
   discountValue: 0,
   note: "",
   currency: "INR",
-  invoiceType: defaultInvoiceType("unpaid"),
+  invoiceType: "Performa Invoice",
   clientName: "",
   clientEmail: "",
   clientPhone: "",
@@ -118,7 +118,7 @@ const parseMMDDYYYY = (value) => {
 const withStatus = (data, status) => ({
   ...data,
   status,
-  invoiceType: invoiceTypeAfterStatusChange(data.invoiceType, data.status, status),
+  invoiceType: resolveInvoiceType(data.invoiceType, status),
 });
 
 const readDraft = (key) => {
@@ -126,7 +126,7 @@ const readDraft = (key) => {
     const draft = JSON.parse(localStorage.getItem(key) || "null");
     if (!draft?.invoiceData) return null;
     const invoiceData = { ...EMPTY_INVOICE_DATA, ...draft.invoiceData };
-    invoiceData.invoiceType = normalizeInvoiceType(invoiceData.invoiceType, invoiceData.status);
+    invoiceData.invoiceType = resolveInvoiceType(invoiceData.invoiceType, invoiceData.status);
     return { ...draft, invoiceData };
   } catch {
     return null;
@@ -237,7 +237,7 @@ const InvoiceModal = ({ onInvoiceSaved, editingInvoice, presetDeal }) => {
         discountValue: editingInvoice.discountValue || 0,
         note: editingInvoice.note || "",
         currency: editingInvoice.currency || "INR",
-        invoiceType: normalizeInvoiceType(editingInvoice.invoiceType, editingInvoice.status),
+        invoiceType: resolveInvoiceType(editingInvoice.invoiceType, editingInvoice.status),
         clientName: editingInvoice.clientName || "",
         clientEmail: editingInvoice.clientEmail || "",
         clientPhone: editingInvoice.clientPhone || "",
@@ -438,10 +438,15 @@ setSalesUsers(response.data.users);
       return;
     }
 
-    // Marking it Paid turns a Performa Invoice into a Service Invoice — the type
-    // dropdown stays editable, so it can still be changed by hand afterwards
+    // The status decides the type: Paid is always a Service Invoice, nothing else is
     if (name === "status") {
       setInvoiceData((prev) => withStatus(prev, value));
+      return;
+    }
+
+    // Creating a Service Invoice directly — it is always Paid, so the status follows
+    if (name === "invoiceType" && value === "Service Invoice") {
+      setInvoiceData((prev) => withStatus(prev, "paid"));
       return;
     }
 
@@ -939,12 +944,23 @@ setSalesUsers(response.data.users);
                       name="invoiceType"
                       value={invoiceData.invoiceType}
                       onChange={handleChange}
-                      className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                      disabled={invoiceData.status === "paid"}
+                      className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition disabled:bg-gray-100 disabled:cursor-not-allowed"
                     >
-                      {INVOICE_TYPES.map((type) => (
+                      {invoiceTypesFor(invoiceData.status).map((type) => (
                         <option key={type} value={type}>{type}</option>
                       ))}
+                      {/* New invoice: picking this also sets the status to Paid */}
+                      {!editingInvoice && invoiceData.status === "unpaid" && (
+                        <option value="Service Invoice">Service Invoice</option>
+                      )}
                     </select>
+                    {invoiceData.status === "paid" && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        A Service Invoice is always Paid.
+                        {editingInvoice?.status !== "paid" && " To choose another type, change the status first."}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">

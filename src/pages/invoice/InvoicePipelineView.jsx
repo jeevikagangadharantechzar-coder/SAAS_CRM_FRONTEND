@@ -206,7 +206,7 @@ function InvoiceCard({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const invoiceNumber = invoice.invoiceNumber || invoice._id.substring(0, 6).toUpperCase();
+  const invoiceNumber = invoice.invoicenumber || invoice._id.substring(0, 6).toUpperCase();
   const currencySymbol = CURRENCY_SYMBOLS[invoice.currency || userCurrency] || invoice.currency || userCurrency;
 
   return (
@@ -271,6 +271,9 @@ function InvoiceCard({
           <h3 className="text-slate-700 line-clamp-1" title={invoiceNumber}>
             Invoice #{invoiceNumber}
           </h3>
+          <span className="inline-block mt-1 px-2 py-0.5 text-xs rounded-full border border-gray-200 bg-gray-50 text-gray-600">
+            {invoice.invoiceType || "Invoice"}
+          </span>
           <p className="text-xs text-blue-600 mt-0.5 line-clamp-1 hover:underline cursor-pointer">
             {invoice.items?.[0]?.deal?.dealName || invoice.items?.[0]?.deal?.title || "No Deal"}
           </p>
