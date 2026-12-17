@@ -9,7 +9,7 @@ import {
   paymentLabel, percentText, personName,
 } from "./incentiveUtils";
 import InactiveBadge from "./InactiveBadge";
-import { ChangeStageDialog, EditPaymentDialog } from "./IncentiveDialogs";
+import { ChangeStageDialog, EditPaymentDialog, InvoicePercentDialog } from "./IncentiveDialogs";
 import { Panel } from "./IncentiveParts";
 import { hasRolePermission } from "../../utils/roles";
 
@@ -41,6 +41,7 @@ export default function ManagerIncentiveDetail() {
   const [inc, setInc] = useState(null);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState(null); // "stage" | "payment"
+  const [percentFor, setPercentFor] = useState(null); // the invoice whose % is being changed
 
   const load = useCallback(async () => {
     try {
@@ -153,7 +154,15 @@ export default function ManagerIncentiveDetail() {
                     </td>
                     <td className="px-4 py-3">{l.memberName || "-"}<div className="text-xs text-gray-500 truncate max-w-[180px]">{l.dealName}</div></td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">{money(cur, l.baseAmount)}</td>
-                    <td className="px-4 py-3 text-right">{l.percentage}%</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {l.percentage}%
+                      {inc.canManage && inc.status !== "paid" && (
+                        <button type="button" onClick={() => setPercentFor(l)} title="Change the % for this invoice only" aria-label={`Change % of invoice ${l.invoiceNumber}`}
+                          className="ml-1.5 p-1 rounded align-middle text-gray-400 hover:text-blue-600 hover:bg-blue-50">
+                          <Pencil size={14} />
+                        </button>
+                      )}
+                    </td>
                     <td className="px-4 sm:px-6 py-3 text-right font-semibold text-green-600 whitespace-nowrap">{money(cur, l.amount)}</td>
                   </tr>
                 ))}
@@ -190,7 +199,7 @@ export default function ManagerIncentiveDetail() {
           </Panel>
           {inc.canSeeHistory && inc.history.length > 0 && (
             <Panel icon={History} title="History">
-              <ol className="space-y-3">
+              <ol className="space-y-3 max-h-96 overflow-y-auto">
                 {inc.history.map((h) => (
                   <li key={h._id} className="text-sm">
                     <p className="text-gray-800">{h.description}</p>
@@ -207,6 +216,7 @@ export default function ManagerIncentiveDetail() {
         <>
           <ChangeStageDialog basePath="/managers" incentive={managerDialogRow(inc)} open={dialog === "stage"} onClose={() => setDialog(null)}
             initialStatus={inc.status === "pending" ? "paid" : undefined} onDone={setInc} />
+          <InvoicePercentDialog month={inc} line={percentFor} onClose={() => setPercentFor(null)} onDone={setInc} />
           <EditPaymentDialog basePath="/managers" incentive={managerDialogRow(inc)} open={dialog === "payment"} onClose={() => setDialog(null)} onDone={setInc} />
         </>
       )}
