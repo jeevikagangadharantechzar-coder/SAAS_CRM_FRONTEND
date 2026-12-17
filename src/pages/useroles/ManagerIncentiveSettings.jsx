@@ -62,7 +62,7 @@ export default function ManagerIncentiveSettings({ avatarOf, defaultAvatar }) {
             <div className="p-2 bg-[#d8b75a]/15 rounded-md shrink-0"><BadgePercent size={20} className={GOLD} /></div>
             <div className="min-w-0">
               <h2 className="text-slate-900">Manager incentive</h2>
-              <p className="text-base text-slate-600">From all paid invoices of their team, every month</p>
+              <p className="text-base text-slate-600">From the paid invoices of their team and the deals they manage, every month</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -81,8 +81,8 @@ export default function ManagerIncentiveSettings({ avatarOf, defaultAvatar }) {
           <p className="text-sm text-gray-600 flex items-start gap-2">
             <Info size={16} className="mt-0.5 shrink-0 text-gray-400" />
             <span>
-              Example: the team&apos;s paid invoices in a month are {data.currency} 60,000 without tax. At 2% the manager gets {data.currency} 1,200.
-              The team members keep their own incentive. A new % counts for invoices paid from now on.
+              Example: the paid invoices in a month are {data.currency} 60,000 without tax. At 2% the manager gets {data.currency} 1,200.
+              The sales persons keep their own incentive. A new % counts for invoices paid from now on.
             </span>
           </p>
         </div>

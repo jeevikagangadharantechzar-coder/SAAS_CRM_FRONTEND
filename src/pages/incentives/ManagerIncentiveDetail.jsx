@@ -1,4 +1,4 @@
-// One manager's month: total, each team member's share, the invoices behind it,
+// One manager's month: total, each sales person's share, the invoices behind it,
 // payment and (for Admin / Finance) the history.
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -102,17 +102,17 @@ export default function ManagerIncentiveDetail() {
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-        <Fact icon={BadgePercent} tone="bg-green-100 text-green-600" label={inc.running ? "Incentive so far" : "Incentive amount"} hint={`${percentText(inc.percentages)} of the team's paid invoices`}>
+        <Fact icon={BadgePercent} tone="bg-green-100 text-green-600" label={inc.running ? "Incentive so far" : "Incentive amount"} hint={`${percentText(inc.percentages)} of the paid invoices`}>
           <span className="text-green-600">{money(cur, inc.amount)}</span>
         </Fact>
-        <Fact icon={FileText} tone="bg-blue-100 text-blue-600" label="Team's paid invoices (without tax)" hint={invoices(inc.invoiceCount)}>{money(cur, inc.teamAmount)}</Fact>
+        <Fact icon={FileText} tone="bg-blue-100 text-blue-600" label="Paid invoices (without tax)" hint={invoices(inc.invoiceCount)}>{money(cur, inc.teamAmount)}</Fact>
         <Fact icon={User} tone="bg-purple-100 text-purple-600" label="Manager">{personName(inc.manager)}<InactiveBadge user={inc.manager} /></Fact>
       </div>
 
       {inc.running && (
         <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700">
           <Clock className="w-4 h-4 mt-0.5 shrink-0" />
-          <span>This month is still running. Every team invoice that gets paid is added. It can be paid out when the month is over.</span>
+          <span>This month is still running. Every invoice that gets paid is added. It can be paid out when the month is over.</span>
         </div>
       )}
       {inc.needsReview && (
@@ -137,7 +137,7 @@ export default function ManagerIncentiveDetail() {
               <thead className="bg-gray-100 text-gray-600 uppercase text-xs sticky top-0">
                 <tr>
                   <th className="px-4 sm:px-6 py-3">Invoice #</th>
-                  <th className="px-4 py-3">Team member</th>
+                  <th className="px-4 py-3">Sales person</th>
                   <th className="px-4 py-3 text-right">Amount</th>
                   <th className="px-4 py-3 text-right">%</th>
                   <th className="px-4 sm:px-6 py-3 text-right">Incentive</th>
@@ -173,7 +173,7 @@ export default function ManagerIncentiveDetail() {
         </Panel>
 
         <div className="space-y-6">
-          <Panel icon={Users} title="From each team member">
+          <Panel icon={Users} title="From each sales person">
             <ul className="divide-y divide-gray-100 -my-2 max-h-72 overflow-y-auto">
               {inc.members.map((m) => (
                 <li key={m._id} className="flex justify-between gap-3 py-2.5 text-sm">

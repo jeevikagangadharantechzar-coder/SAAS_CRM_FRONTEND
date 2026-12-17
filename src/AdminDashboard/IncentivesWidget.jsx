@@ -108,7 +108,7 @@ export default function IncentivesWidget({ title }) {
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-gray-800 text-sm">{monthLabel(r.month)}</div>
-                    <div className="text-xs text-gray-500">{r.invoiceCount} paid invoice{r.invoiceCount !== 1 ? "s" : ""} of your team</div>
+                    <div className="text-xs text-gray-500">{r.invoiceCount} paid invoice{r.invoiceCount !== 1 ? "s" : ""}</div>
                   </div>
                   <div className="text-right whitespace-nowrap">
                     <div className="font-bold text-emerald-700 text-sm">{money(cur, r.amount)}</div>
@@ -119,7 +119,7 @@ export default function IncentivesWidget({ title }) {
             })
           ) : (
             <div className="text-center py-6 text-gray-500 text-sm">
-              No incentive yet. It starts when an invoice of your team is paid.
+              No incentive yet. It starts when an invoice of your team or a deal you manage is paid.
             </div>
           )
         ) : list ? (

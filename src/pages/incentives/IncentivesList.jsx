@@ -216,8 +216,8 @@ export default function IncentivesList() {
           <div className="min-w-0">
             <h1 className="text-gray-900 flex items-center gap-3"><BadgePercent className="flex-shrink-0" />{managerOnly ? "My Incentive" : "Sales Incentives"}</h1>
             <p className="text-base text-slate-600 mt-1">
-              {managerOnly ? "From all paid invoices of your team, month by month"
-                : tab === "managers" ? "From all paid invoices of the team, month by month"
+              {managerOnly ? "From the paid invoices of your team and the deals you manage, month by month"
+                : tab === "managers" ? "From the paid invoices of their team and the deals they manage, month by month"
                 : scope === "own" ? "Your incentives from paid invoices"
                 : "Created automatically when an invoice is paid"}
             </p>

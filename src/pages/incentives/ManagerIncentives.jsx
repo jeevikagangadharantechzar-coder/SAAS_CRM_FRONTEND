@@ -111,7 +111,7 @@ export default function ManagerIncentives() {
               <tr>
                 <th className="px-6 py-3">Month</th>
                 {!own && <th className="px-6 py-3">Manager</th>}
-                <th className="px-6 py-3">Team&apos;s Paid Invoices</th>
+                <th className="px-6 py-3">Paid Invoices</th>
                 <th className="px-6 py-3">%</th>
                 <th className="px-6 py-3">Incentive</th>
                 <th className="px-6 py-3">Stage</th>
@@ -160,8 +160,8 @@ export default function ManagerIncentives() {
                 <tr>
                   <td colSpan="8" className="text-center py-10 text-gray-500">
                     {total || month || manager ? "Nothing matches these filters."
-                      : own ? "Nothing yet. It starts when an invoice of your team is paid."
-                      : "Nothing yet. Set the manager % in Incentive % Settings. It starts when an invoice of a manager's team is paid."}
+                      : own ? "Nothing yet. It starts when an invoice of your team or a deal you manage is paid."
+                      : "Nothing yet. Set the manager % in Incentive % Settings. It starts when an invoice of a manager's team or deal is paid."}
                   </td>
                 </tr>
               )}
