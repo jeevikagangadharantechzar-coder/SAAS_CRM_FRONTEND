@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { isSalesLike, hasRolePermission, isTeamManager, personLabel } from "../../utils/roles";
+import { canUseDataTools } from "../../utils/dataTools";
 import useTeamManagers, { managerOptionLabel } from "../../hooks/useTeamManagers";
 import ReactDOM from "react-dom";
 import { useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
@@ -1666,7 +1667,7 @@ const updateFilter = (key, value, setter) => {
             </button>
           </div>
 
-          {(userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) && (
+          {(userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) && canUseDataTools() && (
             <>
               <input
                 ref={importFileInputRef}

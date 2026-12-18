@@ -38,6 +38,7 @@ import {
 import { Line, Doughnut } from "react-chartjs-2";
 import useChartTheme from "../../theme/useChartTheme";
 import "react-toastify/dist/ReactToastify.css";
+import { canUseDataTools } from "../../utils/dataTools";
 
 ChartJS.register(
   CategoryScale,
@@ -672,14 +673,16 @@ const CLVDashboard = () => {
           </button>
           
           {/* Export Button */}
-          <button
-            onClick={handleExportReport}
-            className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-3 py-2 rounded-lg flex items-center gap-1 text-xs sm:text-sm"
-            title="Export"
-          >
-            <Download size={14} />
-            <span className="hidden sm:inline">Export</span>
-          </button>
+          {canUseDataTools() && (
+            <button
+              onClick={handleExportReport}
+              className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-3 py-2 rounded-lg flex items-center gap-1 text-xs sm:text-sm"
+              title="Export"
+            >
+              <Download size={14} />
+              <span className="hidden sm:inline">Export</span>
+            </button>
+          )}
         </div>
       </div>
 

@@ -78,6 +78,7 @@ import {
 } from "recharts";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { canUseDataTools } from "../../utils/dataTools";
 
 // ----------------------------------------------------------------------
 // Counter Animation Component
@@ -972,20 +973,24 @@ export default function LostDealAnalytics() {
           </div>
 
           <div className="flex flex-wrap gap-2 mt-4 md:mt-0">
-            <button
-              onClick={exportPDF}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 transition-all shadow-sm"
-            >
-              <Download size={16} />
-              PDF
-            </button>
-            <button
-              onClick={exportCSV}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 transition-all shadow-sm"
-            >
-              <Download size={16} />
-              CSV
-            </button>
+            {canUseDataTools() && (
+              <>
+                <button
+                  onClick={exportPDF}
+                  className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 transition-all shadow-sm"
+                >
+                  <Download size={16} />
+                  PDF
+                </button>
+                <button
+                  onClick={exportCSV}
+                  className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 transition-all shadow-sm"
+                >
+                  <Download size={16} />
+                  CSV
+                </button>
+              </>
+            )}
             <button
               onClick={() => window.location.reload()}
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm"

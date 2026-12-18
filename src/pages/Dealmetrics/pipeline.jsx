@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { isSalesLike, hasRolePermission } from "../../utils/roles";
+import { canUseDataTools } from "../../utils/dataTools";
 import axios from "axios";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -1670,7 +1671,8 @@ function DealIntelligenceDashboard() {
     handleOpenModal(deal, actionType);
   }, [handleOpenModal]);
 
-  const canExport = userRole === "Admin" || userRole === "Manager";
+  // Sales persons / team managers: no export (utils/dataTools.js)
+  const canExport = (userRole === "Admin" || userRole === "Manager") && canUseDataTools();
   // Same check as the createDeal route guard
   const canCreateDeal = hasRolePermission("create_deal");
 

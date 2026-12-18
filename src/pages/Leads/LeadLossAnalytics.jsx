@@ -12,6 +12,7 @@ import LostLeadsTables from "./LossAnalytics/LostLeadsTables";
 import AssigneeAnalyticsModal from "./LossAnalytics/AssigneeAnalyticsModal";
 import StandardAnalytics from "./LossAnalytics/StandardAnalytics";
 import KpiDetailsSection from "./LossAnalytics/KpiDetailsSection";
+import { canUseDataTools } from "../../utils/dataTools";
 
 export default function LeadLossAnalytics() {
   const API_URL = import.meta.env.VITE_API_URL;
@@ -149,12 +150,16 @@ export default function LeadLossAnalytics() {
             {isFilterMenuOpen ? <ChevronUp size={16} className="ml-1 text-slate-400" /> : <ChevronDown size={16} className="ml-1 text-slate-400" />}
           </button>
           
-          <button onClick={exportToPDF} className="flex items-center gap-2 bg-slate-100 px-4 py-2 rounded-lg text-slate-600 font-medium hover:bg-slate-200 transition-colors border border-slate-200">
-            <Download size={16} /> Export PDF
-          </button>
-          <button onClick={exportToCSV} className="flex items-center gap-2 bg-slate-100 px-4 py-2 rounded-lg text-slate-600 font-medium hover:bg-slate-200 transition-colors border border-slate-200">
-            <Download size={16} /> Export CSV
-          </button>
+          {canUseDataTools() && (
+            <>
+              <button onClick={exportToPDF} className="flex items-center gap-2 bg-slate-100 px-4 py-2 rounded-lg text-slate-600 font-medium hover:bg-slate-200 transition-colors border border-slate-200">
+                <Download size={16} /> Export PDF
+              </button>
+              <button onClick={exportToCSV} className="flex items-center gap-2 bg-slate-100 px-4 py-2 rounded-lg text-slate-600 font-medium hover:bg-slate-200 transition-colors border border-slate-200">
+                <Download size={16} /> Export CSV
+              </button>
+            </>
+          )}
         </div>
       </div>
 

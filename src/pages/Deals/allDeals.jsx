@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { isSalesLike, hasRolePermission, isTeamManager } from "../../utils/roles";
+import { canUseDataTools } from "../../utils/dataTools";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { MoreVertical, Edit, Trash2, Eye, Plus, Trophy, Calendar, Clock, AlertCircle, Bell, X, Ban, Upload, Download, FileSpreadsheet, MessageSquarePlus, ChevronLeft, ChevronRight, Flag, Target, Filter, ChevronDown, TrendingUp } from "lucide-react";
@@ -1030,7 +1031,7 @@ function AllDealsComponent() {
               <Plus className="w-4 h-4" /> Create Deal
             </button>
           )}
-          {(userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) && (
+          {(userRole === "Admin" || isSalesLike(userRole) || isTeamManager()) && canUseDataTools() && (
             <>
               <input
                 ref={importFileInputRef}

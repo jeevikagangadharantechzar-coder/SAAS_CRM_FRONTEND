@@ -20,6 +20,7 @@ import { BulkPayDialog, ChangeStageDialog } from "./IncentiveDialogs";
 import IncentiveAnalysis from "./IncentiveAnalysis";
 import ManagerIncentives from "./ManagerIncentives";
 import { Segmented, StatCard, StatCards } from "./IncentiveParts";
+import { canUseDataTools } from "../../utils/dataTools";
 
 const STATUS_TABS = [
   { key: "all", label: "All" },
@@ -252,7 +253,7 @@ export default function IncentivesList() {
               <Settings2 className="w-4 h-4" /> Incentive % Settings
             </button>
           )}
-          {tab === "list" && (
+          {tab === "list" && canUseDataTools() && (
             <button onClick={exportSheet} disabled={exporting} title="Excel sheet of everything matching the filters and search"
               className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-md text-sm font-medium shadow-sm flex items-center gap-2 disabled:opacity-60">
               <Download className="w-4 h-4" /> {exporting ? "Exporting..." : "Export"}

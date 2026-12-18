@@ -10,6 +10,7 @@ import {
 import * as XLSX from "xlsx";
 import { useNavigate } from "react-router-dom";
 import { BarChart3 } from "lucide-react";
+import { canUseDataTools } from "../../utils/dataTools";
 
 /* ─── helpers ──────────────────────────────────────────────────────── */
 
@@ -494,14 +495,16 @@ const ReportsPage = () => {
               </div>
 
               {/* Export all */}
-              <button
-                onClick={downloadAllReports}
-                disabled={reports.length === 0}
-                className="shrink-0 flex items-center gap-2 bg-blue-600 text-white font-medium px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm whitespace-nowrap"
-              >
-                <FaDownload className="w-3.5 h-3.5" />
-                Export All
-              </button>
+              {canUseDataTools() && (
+                <button
+                  onClick={downloadAllReports}
+                  disabled={reports.length === 0}
+                  className="shrink-0 flex items-center gap-2 bg-blue-600 text-white font-medium px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm whitespace-nowrap"
+                >
+                  <FaDownload className="w-3.5 h-3.5" />
+                  Export All
+                </button>
+              )}
             </div>
 
             {/* Active filter pill */}
@@ -583,13 +586,15 @@ const ReportsPage = () => {
                       {/* Actions */}
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => downloadSalesmanReport(rep)}
-                            className="text-gray-600 hover:text-gray-900 p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                            title="Export Report"
-                          >
-                            <FaDownload className="w-4 h-4" />
-                          </button>
+                          {canUseDataTools() && (
+                            <button
+                              onClick={() => downloadSalesmanReport(rep)}
+                              className="text-gray-600 hover:text-gray-900 p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                              title="Export Report"
+                            >
+                              <FaDownload className="w-4 h-4" />
+                            </button>
+                          )}
                           <button
                             onClick={() => toggleUserExpansion(rep.userId)}
                             className="text-gray-600 hover:text-gray-900 p-2 hover:bg-gray-100 rounded-lg transition-colors"

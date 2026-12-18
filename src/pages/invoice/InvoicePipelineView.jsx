@@ -4,6 +4,7 @@ import { HTML5Backend } from "react-dnd-html5-backend";
 import { MoreVertical, Eye } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
+import { canUseDataTools } from "../../utils/dataTools";
 
 const ItemTypes = {
   INVOICE: "INVOICE",
@@ -242,12 +243,14 @@ function InvoiceCard({
             >
               Preview
             </button>
-            <button
-              className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(false); downloadInvoice(invoice._id, invoiceNumber); }}
-            >
-              Download
-            </button>
+            {canUseDataTools() && (
+              <button
+                className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                onClick={(e) => { e.stopPropagation(); setMenuOpen(false); downloadInvoice(invoice._id, invoiceNumber); }}
+              >
+                Download
+              </button>
+            )}
             {invoice.status !== "paid" && !invoice.readOnly && (
               <button
                 className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
