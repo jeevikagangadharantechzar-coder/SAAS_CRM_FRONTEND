@@ -78,7 +78,7 @@ const EMPTY_INVOICE_DATA = {
   discountValue: 0,
   note: "",
   currency: "INR",
-  invoiceType: "Performa Invoice",
+  invoiceType: "Proforma Invoice",
   clientName: "",
   clientEmail: "",
   clientPhone: "",
