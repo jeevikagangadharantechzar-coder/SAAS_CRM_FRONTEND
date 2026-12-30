@@ -12,6 +12,7 @@ import {
 import { useModal } from "../../context/ModalContext.jsx";
 import InvoiceModal from "./InvoiceModal.jsx";
 import InvoicePreviewModal from "./InvoicePreviewModal.jsx";
+import SendInvoiceEmailModal from "./SendInvoiceEmailModal.jsx";
 import axios from "axios";
 import ReactDOM from "react-dom";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/solid";
@@ -25,7 +26,9 @@ import {
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { useNavigate, useSearchParams, useParams, useLocation } from "react-router-dom";
-import { Receipt, CheckCircle, Clock, FileText, Trash2, List, LayoutGrid, Download, Filter, ChevronDown, Eye, Plus, Calendar, X } from "lucide-react";
+import { Receipt, CheckCircle, Clock, FileText, Trash2, List, LayoutGrid, Download, Filter, ChevronDown, ChevronLeft, ChevronRight, Columns3, Eye, Plus, Calendar, X } from "lucide-react";
+import LeadColumnsModal from "../Leads/LeadColumnsModal";
+import { getSocket } from "../../utils/socket";
 import InvoicePipelineView from "./InvoicePipelineView";
 import { BadgePercent } from "lucide-react";
 import {
@@ -101,6 +104,73 @@ const CURRENCY_SYMBOLS = {
   SGD: "S$", ZAR: "R", SAR: "﷼",
 };
 
+/* ── Invoices TABLE columns the Admin can show/hide/reorder (Columns button,
+   same as the Leads table). Checkbox, Invoice # and Action are always shown
+   and are not listed here. Keys + default order/visibility mirror the
+   backend's utils/invoiceTableColumns.js — keep both in sync. The saved layout
+   comes from GET /invoices/table-columns and applies to every user. ── */
+const DEFAULT_INVOICE_TABLE_COLUMNS = [
+  { key: "deal",             visible: true  },
+  { key: "status",           visible: true  },
+  { key: "total",            visible: true  },
+  { key: "paid",             visible: true  },
+  { key: "balance",          visible: true  },
+  { key: "preferredValue",   visible: true  },
+  { key: "preferredPaid",    visible: true  },
+  { key: "preferredBalance", visible: true  },
+  { key: "assignTo",         visible: true  },
+  { key: "dueDate",          visible: true  },
+  { key: "invoiceType",      visible: false },
+  { key: "issueDate",        visible: false },
+  { key: "createdAt",        visible: false },
+  { key: "clientName",       visible: false },
+  { key: "clientEmail",      visible: false },
+  { key: "clientPhone",      visible: false },
+  { key: "companyName",      visible: false },
+  { key: "poNumber",         visible: false },
+  { key: "clientTaxId",      visible: false },
+  { key: "clientState",      visible: false },
+  { key: "currency",         visible: false },
+  { key: "emailSentAt",      visible: false },
+  { key: "paidAt",           visible: false },
+  { key: "createdBy",        visible: false },
+];
+// "{cur}" is replaced with the user's currency (e.g. "INR Value")
+const INVOICE_TABLE_COLUMN_LABELS = {
+  deal: "Deal", status: "Status", total: "Amount", paid: "Paid", balance: "Balance Due",
+  preferredValue: "{cur} Value", preferredPaid: "Paid {cur}", preferredBalance: "Balance {cur} Due",
+  assignTo: "Assigned To", dueDate: "Due Date", invoiceType: "Type", issueDate: "Issue Date",
+  createdAt: "Created On", clientName: "Client Name", clientEmail: "Client Email", clientPhone: "Client Phone",
+  companyName: "Company", poNumber: "PO Number", clientTaxId: "Client Tax ID", clientState: "State",
+  currency: "Currency", emailSentAt: "Email Sent On", paidAt: "Paid On", createdBy: "Created By",
+};
+// Plain-text columns: the invoice's own value, or "-"
+const INVOICE_TEXT_COLUMNS = new Set(["clientEmail", "clientPhone", "poNumber", "clientTaxId", "clientState", "currency"]);
+// Date columns: "05 Dec 2026", or "-"
+const INVOICE_DATE_COLUMNS = new Set(["dueDate", "issueDate", "createdAt", "emailSentAt", "paidAt"]);
+const fmtInvoiceDate = (v) => {
+  if (!v) return "-";
+  const d = new Date(v);
+  return isNaN(d) ? "-" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+};
+
+/* ── Month filter (table's top-right): "2026-12" + which date it reads ── */
+const thisMonthKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const shiftMonthKey = (key, step) => {
+  const [y, m] = key.split("-").map(Number);
+  const d = new Date(y, m - 1 + step, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+const monthKeyLabel = (key) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+};
+const inMonth = (value, key) => {
+  if (!value) return false;
+  const d = new Date(value);
+  return !isNaN(d) && `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` === key;
+};
+
 const InvoiceHead = () => {
   const API_URL = import.meta.env.VITE_API_URL;
 
@@ -119,6 +189,9 @@ const InvoiceHead = () => {
 
   const [showFilters, setShowFilters] = useState(searchParams.get("showFilters") === "true");
   const [dateFilter, setDateFilter] = useState(() => searchParams.get("startDate") || "");
+  // Month filter: "" = all months; monthBy "issue" (Issue date) or "due" (Due date)
+  const [monthFilter, setMonthFilter] = useState(() => (/^\d{4}-\d{2}$/.test(searchParams.get("month") || "") ? searchParams.get("month") : ""));
+  const [monthBy, setMonthBy] = useState(() => (searchParams.get("monthBy") === "due" ? "due" : "issue"));
   const [invoices, setInvoices] = useState([]);
   const [invoicesLoaded, setInvoicesLoaded] = useState(false);
   const [filteredInvoices, setFilteredInvoices] = useState([]);
@@ -286,7 +359,7 @@ const InvoiceHead = () => {
   useEffect(() => {
     applyFilters();
     setCurrentPage(1);
-  }, [searchTerm, dateFilter, filterAssignTo, filterStatus, filterMethod, invoices, statusFilter, waitingOnly, waitingIds]);
+  }, [searchTerm, dateFilter, monthFilter, monthBy, filterAssignTo, filterStatus, filterMethod, invoices, statusFilter, waitingOnly, waitingIds]);
 
   // ─── Summary stats computed from statsInvoices (all statuses) ─────────────
   useEffect(() => {
@@ -321,9 +394,61 @@ const InvoiceHead = () => {
   const user = JSON.parse(localStorage.getItem("user"));
   const userCurrency = user?.currency || "USD";
   const currencySymbol = CURRENCY_SYMBOLS[userCurrency] || userCurrency;
+  const isAdmin = user?.role?.name?.toLowerCase() === "admin";
+
+  /* ── Table column layout (Admin picks, everyone sees — like Leads) ── */
+  const [tableColumns, setTableColumns] = useState(DEFAULT_INVOICE_TABLE_COLUMNS);
+  const [showColumnsModal, setShowColumnsModal] = useState(false);
+  const [savingColumns, setSavingColumns] = useState(false);
+  const getColumnLabel = (key) => (INVOICE_TABLE_COLUMN_LABELS[key] || key).replace("{cur}", userCurrency);
+  // Only keys this frontend knows how to render (ignores anything newer)
+  const visibleTableColumns = tableColumns.filter((c) => c.visible && INVOICE_TABLE_COLUMN_LABELS[c.key]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    axios
+      .get(`${API_URL}/invoices/table-columns`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(({ data }) => { if (Array.isArray(data?.columns)) setTableColumns(data.columns); })
+      .catch((err) => console.error("Failed to load invoice table columns:", err));
+  }, [API_URL]);
+
+  // Admin saved a new layout — every open Invoices page switches straight away
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return undefined;
+    const handler = ({ columns }) => { if (Array.isArray(columns)) setTableColumns(columns); };
+    socket.on("invoice_columns_updated", handler);
+    return () => socket.off("invoice_columns_updated", handler);
+  }, []);
+
+  const saveTableColumns = async (body) => {
+    setSavingColumns(true);
+    try {
+      const token = localStorage.getItem("token");
+      const { data } = await axios.put(`${API_URL}/invoices/table-columns`, body, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (Array.isArray(data?.columns)) setTableColumns(data.columns);
+      setShowColumnsModal(false);
+      toast.success(body.reset ? "Columns reset to default" : "Table columns updated for all users");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to save table columns");
+    } finally {
+      setSavingColumns(false);
+    }
+  };
+
+  // Month filter — kept in the URL like the other filters
+  const setMonth = (key) => updateFilter("month", key, setMonthFilter);
+  const setMonthDate = (by) => updateFilter("monthBy", by === "due" ? "due" : "", (v) => setMonthBy(v || "issue"));
 
   /* ── Handle Send Email Function ─────────────────────── */
-  const handleSendEmail = async (invoiceId) => {
+  // Menu "Send to Email" only opens the confirmation popup (To + CC);
+  // sendInvoiceEmail below runs when Send is clicked there.
+  const [emailConfirmId, setEmailConfirmId] = useState(null);
+  const handleSendEmail = (invoiceId) => { setOpenIndex(null); setEmailConfirmId(invoiceId); };
+
+  const sendInvoiceEmail = async (invoiceId, recipients = {}) => {
     try {
       setSendingEmailId(invoiceId);
       setEmailModalOpen(true);
@@ -331,7 +456,7 @@ const InvoiceHead = () => {
       setEmailMessage("📨 Sending invoice email...");
 
       const token = localStorage.getItem("token");
-      await axios.post(`${API_URL}/invoices/sendEmail/${invoiceId}`, {}, {
+      await axios.post(`${API_URL}/invoices/sendEmail/${invoiceId}`, recipients, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -400,6 +525,10 @@ const InvoiceHead = () => {
           createdDate.getFullYear() === mYear
         );
       });
+    }
+
+    if (monthFilter) {
+      filtered = filtered.filter((inv) => inMonth(monthBy === "due" ? inv.dueDate : inv.issueDate, monthFilter));
     }
 
     // URL query param filter (e.g. ?status=pending)
@@ -794,6 +923,52 @@ const InvoiceHead = () => {
     );
   };
 
+  // One <td> per configurable column (DEFAULT_INVOICE_TABLE_COLUMNS). The
+  // locked columns (checkbox, Invoice #, Action) are rendered inline in the row.
+  const renderInvoiceCell = (key, invoice) => {
+    const td = (content, cls = "") => <td key={key} className={`px-6 py-4 ${cls}`}>{content}</td>;
+    if (INVOICE_DATE_COLUMNS.has(key)) return td(fmtInvoiceDate(invoice[key]), "whitespace-nowrap");
+    if (INVOICE_TEXT_COLUMNS.has(key)) return td(invoice[key] || "-");
+    switch (key) {
+      case "deal": return td(invoice.items?.[0]?.deal?.dealName || "N/A");
+      case "status":
+        return td(
+          <span
+            className={`px-3 py-1 text-xs font-semibold rounded-full ${invoice.status === "paid"
+              ? "bg-green-100 text-green-700"
+              : invoice.status === "partially_paid"
+                ? "bg-purple-100 text-purple-700"
+                : "bg-red-100 text-red-700"
+              }`}
+          >
+            {invoice.status === "partially_paid" ? "Partially Paid" : invoice.status}
+          </span>
+        );
+      case "total":
+        return td(
+          <>
+            {invoice.total
+              ? Number(invoice.total).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+              : "-"}{" "}
+            {invoice.currency}
+          </>,
+          "font-semibold whitespace-nowrap"
+        );
+      case "paid": return td(`${formatCurrency(getPaymentBreakdown(invoice).paid)} ${invoice.currency}`, "text-green-600 font-medium whitespace-nowrap");
+      case "balance": return td(`${formatCurrency(getPaymentBreakdown(invoice).balance)} ${invoice.currency}`, "text-red-600 font-medium whitespace-nowrap");
+      case "preferredValue": return td(<PreferredCurrencyCell invoice={invoice} />, "whitespace-nowrap");
+      case "preferredPaid": return td(<PaidPreferredCurrencyCell invoice={invoice} />, "whitespace-nowrap");
+      case "preferredBalance": return td(<BalancePreferredCurrencyCell invoice={invoice} />, "whitespace-nowrap");
+      case "assignTo": return td(invoice.assignTo ? `${invoice.assignTo.firstName} ${invoice.assignTo.lastName}` : "N/A");
+      // Old records may still say "Performa Invoice"
+      case "invoiceType": return td(invoice.invoiceType === "Performa Invoice" ? "Proforma Invoice" : invoice.invoiceType || "-", "whitespace-nowrap");
+      case "clientName": return td(invoice.clientName || "-");
+      case "companyName": return td(invoice.items?.[0]?.deal?.companyName || "-");
+      case "createdBy": return td(invoice.createdByName || "-");
+      default: return td("-");
+    }
+  };
+
   // ─── Preferred currency totals computed from statsInvoices ──────────────────
   const [preferredTotals, setPreferredTotals] = useState({
     total: 0, paid: 0, unpaid: 0, partiallyPaid: 0, partiallyPaidDue: 0,
@@ -1133,10 +1308,89 @@ const InvoiceHead = () => {
         </div>
       )}
 
+      {/* Table top-right: month filter (Issue / Due date) + Columns (Admin) */}
+      <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+        <div className="flex items-center rounded-lg border border-gray-200 bg-white p-0.5 text-xs" title="Which date the month filter uses">
+          {[["issue", "Issue date"], ["due", "Due date"]].map(([by, label]) => (
+            <button
+              key={by}
+              type="button"
+              onClick={() => setMonthDate(by)}
+              className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${monthBy === by ? "bg-blue-50 text-blue-700" : "text-gray-500 hover:text-gray-700"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center rounded-lg border border-gray-200 bg-white">
+          <button
+            type="button"
+            onClick={() => setMonth(shiftMonthKey(monthFilter || thisMonthKey(), monthFilter ? -1 : 0))}
+            className="rounded-l-lg p-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+            title="Previous month"
+            aria-label="Previous month"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => !monthFilter && setMonth(thisMonthKey())}
+            className={`min-w-[96px] px-2 py-1.5 text-center text-sm font-medium ${monthFilter ? "text-gray-800" : "text-gray-500 hover:text-gray-700"}`}
+            title={monthFilter ? "" : "Show this month"}
+          >
+            {monthFilter ? monthKeyLabel(monthFilter) : "All months"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMonth(shiftMonthKey(monthFilter || thisMonthKey(), monthFilter ? 1 : 0))}
+            className="rounded-r-lg p-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+            title="Next month"
+            aria-label="Next month"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+        {monthFilter && (
+          <button
+            type="button"
+            onClick={() => setMonth("")}
+            className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
+            title="Show all months"
+          >
+            All
+          </button>
+        )}
+        {isAdmin && viewMode === "list" && (
+          <button
+            type="button"
+            onClick={() => setShowColumnsModal(true)}
+            className="flex items-center gap-2 rounded-lg bg-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-300"
+            title="Choose which columns every user sees in the invoices table"
+          >
+            <Columns3 className="h-4 w-4" /> Columns
+          </button>
+        )}
+      </div>
+
+      {/* Table Columns picker (Admin only) — applies to every user */}
+      {isAdmin && (
+        <LeadColumnsModal
+          open={showColumnsModal}
+          onOpenChange={setShowColumnsModal}
+          columns={tableColumns.filter((c) => INVOICE_TABLE_COLUMN_LABELS[c.key])}
+          getLabel={getColumnLabel}
+          lockedLabels={["Select (checkbox)", "Invoice #", "Action"]}
+          onSave={(columns) => saveTableColumns({ columns })}
+          onReset={() => saveTableColumns({ reset: true })}
+          saving={savingColumns}
+          description="Choose which columns show on the Invoices table. Drag the handle (or use the arrows) to change the order. This applies to every user."
+        />
+      )}
+
       {/* Table or Kanban View */}
       {viewMode === "list" ? (
         <>
-          <div className="bg-white mt-6 rounded-xl shadow-md overflow-x-auto">
+          <div className="bg-white mt-3 rounded-xl shadow-md overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-gray-100 text-gray-600 uppercase text-xs">
                 <tr>
@@ -1154,16 +1408,9 @@ const InvoiceHead = () => {
                     />
                   </th>
                   <th className="px-6 py-3">Invoice #</th>
-                  <th className="px-6 py-3">Deal</th>
-                  <th className="px-6 py-3">Status</th>
-                  <th className="px-6 py-3">Amount</th>
-                  <th className="px-6 py-3">Paid</th>
-                  <th className="px-6 py-3">Balance Due</th>
-                  <th className="px-6 py-3">{userCurrency} Value</th>
-                  <th className="px-6 py-3">Paid {userCurrency}</th>
-                  <th className="px-6 py-3">Balance {userCurrency} Due</th>
-                  <th className="px-6 py-3">Assigned To</th>
-                  <th className="px-6 py-3">Due Date</th>
+                  {visibleTableColumns.map((col) => (
+                    <th key={col.key} className="px-6 py-3 whitespace-nowrap">{getColumnLabel(col.key)}</th>
+                  ))}
                   <th className="px-6 py-3 text-center">Action</th>
                 </tr>
               </thead>
@@ -1191,59 +1438,7 @@ const InvoiceHead = () => {
                         </button>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      {invoice.items?.[0]?.deal?.dealName || "N/A"}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className={`px-3 py-1 text-xs font-semibold rounded-full ${invoice.status === "paid"
-                          ? "bg-green-100 text-green-700"
-                          : invoice.status === "partially_paid"
-                            ? "bg-purple-100 text-purple-700"
-                            : "bg-red-100 text-red-700"
-                          }`}
-                      >
-                        {invoice.status === "partially_paid" ? "Partially Paid" : invoice.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 font-semibold">
-                      {invoice.total
-                        ? Number(invoice.total).toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })
-                        : "-"}{" "}
-                      {invoice.currency}
-                    </td>
-                    <td className="px-6 py-4 text-green-600 font-medium">
-                      {formatCurrency(getPaymentBreakdown(invoice).paid)} {invoice.currency}
-                    </td>
-                    <td className="px-6 py-4 text-red-600 font-medium">
-                      {formatCurrency(getPaymentBreakdown(invoice).balance)} {invoice.currency}
-                    </td>
-                    <td className="px-6 py-4">
-                      <PreferredCurrencyCell invoice={invoice} />
-                    </td>
-                    <td className="px-6 py-4">
-                      <PaidPreferredCurrencyCell invoice={invoice} />
-                    </td>
-                    <td className="px-6 py-4">
-                      <BalancePreferredCurrencyCell invoice={invoice} />
-                    </td>
-                    <td className="px-6 py-4">
-                      {invoice.assignTo
-                        ? `${invoice.assignTo.firstName} ${invoice.assignTo.lastName}`
-                        : "N/A"}
-                    </td>
-                    <td className="px-6 py-4">
-                      {invoice.dueDate
-                        ? new Date(invoice.dueDate).toLocaleDateString("en-GB", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })
-                        : "-"}
-                    </td>
+                    {visibleTableColumns.map((col) => renderInvoiceCell(col.key, invoice))}
                     <td className="px-6 py-4 text-center relative">
                       <button
                         onClick={(e) => {
@@ -1328,7 +1523,7 @@ const InvoiceHead = () => {
 
                 {filteredInvoices.length === 0 && (
                   <tr>
-                    <td colSpan="11" className="text-center py-6 text-gray-400">
+                    <td colSpan={visibleTableColumns.length + 3} className="text-center py-6 text-gray-400">
                       No invoices found.
                     </td>
                   </tr>
@@ -1406,6 +1601,17 @@ const InvoiceHead = () => {
           confirmDelete={confirmDelete}
         />
       )}
+
+      {/* Send to Email: confirm To + CC first */}
+      <SendInvoiceEmailModal
+        invoiceId={emailConfirmId}
+        onClose={() => setEmailConfirmId(null)}
+        onSend={(recipients) => {
+          const id = emailConfirmId;
+          setEmailConfirmId(null);
+          sendInvoiceEmail(id, recipients); // shows the "Email Status" box below
+        }}
+      />
 
       {/* Email Sending Modal */}
       <Dialog open={emailModalOpen} onOpenChange={setEmailModalOpen}>

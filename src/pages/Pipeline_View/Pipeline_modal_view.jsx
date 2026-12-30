@@ -80,6 +80,7 @@ import useLostDealModal from "../LostDealModal/LossDeal";
 import LostDealModal from "../LostDealModal/ModalLoss";
 import { useModal } from "../../context/ModalContext";
 import InvoiceModal from "../invoice/InvoiceModal.jsx";
+import SendInvoiceEmailModal from "../invoice/SendInvoiceEmailModal.jsx";
 import MeetingModal from "../meetings/MeetingModal.jsx";
 import useMeetings from "../meetings/useMeetings.js";
 import LinkedTasksTargetsTab from "../../components/LinkedTasksTargetsTab";
@@ -517,8 +518,30 @@ const ACTIVITY_TYPE_META = {
   },
   deal_created: { icon: Briefcase, bg: "bg-green-100", iconColor: "text-green-600" },
   deal_edited: { icon: Edit, bg: "bg-indigo-100", iconColor: "text-indigo-600" },
+  // Invoice log: edits, every email send, deletes (kept after the invoice is gone)
+  invoice_edited: { icon: Edit, bg: "bg-green-100", iconColor: "text-green-600" },
+  invoice_emailed: { icon: Mail, bg: "bg-purple-100", iconColor: "text-purple-600" },
+  invoice_deleted: { icon: Trash2, bg: "bg-slate-200", iconColor: "text-slate-600" },
   default: { icon: Clock, bg: "bg-slate-100", iconColor: "text-slate-600" },
 };
+
+// A paid (or partly paid) invoice that was deleted stands out in red
+const activityMetaOf = (event) =>
+  event.type === "invoice_deleted" && event.wasPaid
+    ? { icon: AlertTriangle, bg: "bg-red-100", iconColor: "text-red-600" }
+    : ACTIVITY_TYPE_META[event.type] || ACTIVITY_TYPE_META.default;
+
+// Steps of an invoice that was deleted later get a small grey tag
+const DeletedInvoiceTag = ({ event }) =>
+  event.deleted && event.type !== "invoice_deleted" ? (
+    <span className="ml-1.5 inline-block align-middle rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+      deleted
+    </span>
+  ) : null;
+
+const activityText = (event) =>
+  event.type === "invoice_deleted" && event.wasPaid ? `⚠ ${event.description}` : event.description;
+const activityTextClass = (event) => (event.type === "invoice_deleted" && event.wasPaid ? " text-red-700" : "");
 
 // ─────────────────────────────────────────────
 // TextPreview — loads and shows text file content
@@ -1647,12 +1670,14 @@ function Pipeline_modal_view() {
   // the invoice PDF, then best-effort bumps the deal to "Invoice Sent"
   // (failure to bump the stage must not be reported as a failed send).
   const [sendingInvoiceEmailId, setSendingInvoiceEmailId] = useState(null);
-  const handleSendInvoiceEmail = async (invoiceId) => {
+  // The button only opens the To + CC confirmation popup; Send there calls this
+  const [emailConfirmId, setEmailConfirmId] = useState(null);
+  const handleSendInvoiceEmail = async (invoiceId, recipients = {}) => {
     try {
       setSendingInvoiceEmailId(invoiceId);
       await axios.post(
         `${API_URL}/invoices/sendEmail/${invoiceId}`,
-        {},
+        recipients,
         authHeader(),
       );
       toast.success("Invoice email sent");
@@ -2536,6 +2561,13 @@ function Pipeline_modal_view() {
         onInvoiceSaved={handleInvoiceSaved}
         editingInvoice={editingInvoiceForModal}
         presetDeal={deal}
+      />
+
+      {/* Send to Email: confirm To + CC first (same popup as the Invoices page) */}
+      <SendInvoiceEmailModal
+        invoiceId={emailConfirmId}
+        onClose={() => setEmailConfirmId(null)}
+        onSend={(recipients) => handleSendInvoiceEmail(emailConfirmId, recipients)}
       />
 
       {/* Meeting scheduling — the exact same modal the real Meetings page
@@ -3787,9 +3819,7 @@ function Pipeline_modal_view() {
                   ) : (
                     <div className="space-y-3">
                       {activityFeed.slice(0, 4).map((event, idx) => {
-                        const meta =
-                          ACTIVITY_TYPE_META[event.type] ||
-                          ACTIVITY_TYPE_META.default;
+                        const meta = activityMetaOf(event);
                         const IconComp = meta.icon;
                         return (
                           <div
@@ -3802,8 +3832,9 @@ function Pipeline_modal_view() {
                               <IconComp size={14} className={meta.iconColor} />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="font-medium text-slate-800">
-                                {event.description}
+                              <p className={`font-medium text-slate-800${activityTextClass(event)}`}>
+                                {activityText(event)}
+                                <DeletedInvoiceTag event={event} />
                               </p>
                               <p className="text-xs text-slate-400 mt-0.5">
                                 {event.timestamp
@@ -5271,9 +5302,7 @@ function Pipeline_modal_view() {
                         <div className="absolute left-5 top-5 bottom-5 w-0.5 bg-slate-200" />
                       )}
                       {activityFeed.map((event, idx) => {
-                        const meta =
-                          ACTIVITY_TYPE_META[event.type] ||
-                          ACTIVITY_TYPE_META.default;
+                        const meta = activityMetaOf(event);
                         const Icon = meta.icon;
                         return (
                           <div
@@ -5288,8 +5317,9 @@ function Pipeline_modal_view() {
                               </div>
                             </div>
                             <div className="ml-4">
-                              <h3 className="text-slate-700">
-                                {event.description}
+                              <h3 className={`text-slate-700${activityTextClass(event)}`}>
+                                {activityText(event)}
+                                <DeletedInvoiceTag event={event} />
                               </h3>
                               <p className="text-base text-slate-600 mt-1">
                                 {event.performedBy?.name
@@ -6093,7 +6123,7 @@ function Pipeline_modal_view() {
                           onClick={(e) => e.stopPropagation()}
                         >
                           {!inv.readOnly && <button
-                            onClick={() => handleSendInvoiceEmail(inv._id)}
+                            onClick={() => setEmailConfirmId(inv._id)}
                             disabled={sendingInvoiceEmailId === inv._id}
                             className="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
                           >

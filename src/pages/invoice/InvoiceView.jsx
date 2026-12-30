@@ -61,7 +61,19 @@ const buildInvoiceTimeline = (invoice, incentiveEvents = []) => {
     });
   });
 
-  if (invoice.updatedAt && invoice.updatedAt !== invoice.createdAt) {
+  // Edits and every email send, with who did them (invoice log). Invoices from
+  // before the log only have the old "last updated" / last email time.
+  const log = invoice.activityLog || [];
+  log.forEach((l) => {
+    events.push({
+      key: `log-${l._id}`, at: l.at, by: l.by === "System" ? "" : l.by, title: l.description,
+      icon: l.action === "emailed" ? Mail : Pencil,
+      bg: l.action === "emailed" ? "bg-purple-100" : "bg-emerald-100",
+      color: l.action === "emailed" ? "text-purple-600" : "text-emerald-600",
+    });
+  });
+
+  if (!log.length && invoice.updatedAt && invoice.updatedAt !== invoice.createdAt) {
     events.push({
       key: "updated", at: invoice.updatedAt, title: "Invoice last updated",
       icon: Clock, bg: "bg-emerald-100", color: "text-emerald-600",
@@ -77,7 +89,7 @@ const buildInvoiceTimeline = (invoice, incentiveEvents = []) => {
     });
   });
 
-  if (invoice.emailSentAt) {
+  if (invoice.emailSentAt && !log.some((l) => l.action === "emailed")) {
     events.push({
       key: "email", at: invoice.emailSentAt, title: "Invoice email sent",
       icon: Mail, bg: "bg-purple-100", color: "text-purple-600",

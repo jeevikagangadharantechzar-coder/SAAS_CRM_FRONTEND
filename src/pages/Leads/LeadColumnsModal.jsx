@@ -90,7 +90,8 @@ function SortableColumnRow({ col, index, total, label, onToggle, onMove }) {
 
 // Admin-only picker for the Leads table columns. Works on a draft copy; only
 // "Save" sends it to the backend, which then pushes it to every user.
-export default function LeadColumnsModal({ open, onOpenChange, columns, getLabel, lockedLabels, onSave, onReset, saving }) {
+// Also used by the Invoices table (pass `description` for its own text).
+export default function LeadColumnsModal({ open, onOpenChange, columns, getLabel, lockedLabels, onSave, onReset, saving, description }) {
   const [draft, setDraft] = useState(columns);
 
   // Fresh copy each time it opens (and if another Admin saved meanwhile).
@@ -140,7 +141,7 @@ export default function LeadColumnsModal({ open, onOpenChange, columns, getLabel
         </DialogHeader>
 
         <p className="text-sm text-gray-500 -mt-1">
-          Choose which columns show on the Leads table. Drag the handle (or use the arrows) to change the order. This applies to every user.
+          {description || "Choose which columns show on the Leads table. Drag the handle (or use the arrows) to change the order. This applies to every user."}
         </p>
 
         <div className="flex items-center justify-between text-xs text-gray-500 mt-2">
