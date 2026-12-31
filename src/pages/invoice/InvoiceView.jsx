@@ -485,6 +485,7 @@ const InvoiceView = () => {
                           const showQty = invoice.breakdown.some((r) => r.quantity !== null && r.quantity !== undefined);
                           const qtyHeader =
                             invoice.quantityLabel === "Days" ? "Total Days"
+                            : invoice.quantityLabel === "Months" ? "Total Months"
                             : invoice.quantityLabel === "Qty" ? "Qty"
                             : "Total Effort (Hours)";
                           const leadingCols = 1 + (showHsn ? 1 : 0) + (showQty ? 1 : 0);

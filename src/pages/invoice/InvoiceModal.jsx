@@ -1300,6 +1300,7 @@ setSalesUsers(response.data.users);
                   >
                     <option value="Hours">Hours</option>
                     <option value="Days">Days</option>
+                    <option value="Months">Months</option>
                     <option value="Qty">Qty</option>
                   </select>
                 </div>
